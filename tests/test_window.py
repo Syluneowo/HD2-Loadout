@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from fixtures import CODES, LIB, FakePad, slot
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton
@@ -66,7 +66,7 @@ class TestWindow(unittest.TestCase):
         self.assertFalse(button.isDown())
 
     def check_choices(self, win):
-        controls = [win.locale, win.presetbtn, *(card.changebtn for card in win.cards)]
+        controls = [win.locale, win.presetbtn, *(card.keybtn for card in win.cards)]
         for w, h in ((1038, 626), (912, 570)):
             win.resize(w, h)
             self.qt.processEvents()
@@ -103,17 +103,46 @@ class TestWindow(unittest.TestCase):
                 self.choose(win.locale, ["简体中文", "English"], None)
                 self.assertEqual(win.locale.text(), "English")
                 with patch.object(app.Picker, "exec", return_value=0) as opened:
-                    QTest.mouseClick(win.cards[0].changebtn, Qt.MouseButton.LeftButton)
+                    QTest.mouseClick(win.cards[0].image, Qt.MouseButton.LeftButton)
                     self.assertEqual(opened.call_count, 1)
-                    QTest.keyClick(win.cards[1], Qt.Key.Key_Return)
+                    QTest.keyClick(win.cards[1].image, Qt.Key.Key_Return)
                     self.assertEqual(opened.call_count, 2)
+                    source = win.cards[0].image
+                    dest = win.cards[2].image
+                    point = source.mapFromGlobal(dest.mapToGlobal(dest.rect().center()))
+                    QTest.mousePress(source, Qt.MouseButton.LeftButton)
+                    QTest.mouseMove(source, point)
+                    self.assertEqual(win.drop_index, 2)
+                    QTest.mouseRelease(source, Qt.MouseButton.LeftButton, pos=point)
+                    self.assertEqual(win.selection, (CODES[2], CODES[1], CODES[0], CODES[3]))
+                    self.assertEqual(win.keys, (22, 23, 7, 8))
+                    self.assertEqual(opened.call_count, 2)
+                    for end in (QPoint(-200, -200), point):
+                        QTest.mousePress(source, Qt.MouseButton.LeftButton)
+                        QTest.mouseMove(source, end)
+                        if end == point:
+                            QTest.keyClick(source, Qt.Key.Key_Escape)
+                        QTest.mouseRelease(source, Qt.MouseButton.LeftButton, pos=end)
+                        self.assertEqual(win.selection, (CODES[2], CODES[1], CODES[0], CODES[3]))
+                        self.assertIsNone(win.drop_index)
+                    self.assertEqual(opened.call_count, 2)
+                values = win.selection
+                self.choose(win.cards[0].keybtn, ["M1", "M2", "M3", "M4", "M5", "M6", "X", "Y"], 0)
+                self.assertEqual(win.keys, (18, 23, 7, 8))
+                self.choose(win.cards[1].keybtn, ["M1", "M2", "M3", "M4", "M5", "M6", "X", "Y"], 0)
+                self.assertEqual(win.keys, (23, 18, 7, 8))
+                self.assertEqual(win.selection, values)
+                self.assertEqual(dev.written, 0)
+                self.assertEqual(win.cards[0].keybtn.text(), "M6")
                 picker = app.Picker(LIB, win.selection, 1, win)
                 picker.search.setText("500KG")
                 self.assertEqual(picker.grid.count(), 1)
                 picker.select(picker.grid.currentItem())
                 self.assertEqual(picker.chosen, "01222")
-                win.presets.save("Test", CODES[4:], LIB)
+                custom = (19, 21, 23, 8)
+                win.presets.save("Test", CODES[4:], LIB, custom)
                 self.choose(win.presetbtn, ["Test", "Delete preset"], 0)
+                self.assertEqual(win.keys, custom)
                 self.assertEqual(win.selection, CODES[4:])
                 self.assertEqual(dev.written, 0)
                 self.choose(win.locale, ["简体中文", "English"], 0)
@@ -122,11 +151,16 @@ class TestWindow(unittest.TestCase):
                 self.assertEqual(win.applybtn.text(), "载入手柄")
                 win.applybtn.click()
                 self.settle(win)
+                self.assertEqual(win.device, dict(zip(custom, CODES[4:])))
+                self.assertEqual(app.load_keys(Path(tmp)), custom)
                 self.assertEqual(win.binding, CODES[4:])
                 self.assertIn(162, dev.events)
                 win.restorebtn.click()
                 self.settle(win)
                 self.assertEqual(dev.data, slot())
+                self.assertEqual(win.keys, (22, 23, 7, 8))
+                self.assertEqual(app.load_keys(Path(tmp)), win.keys)
+                self.assertEqual(win.selection, CODES[:4])
                 self.assertFalse(win.learnbtn.isVisible())
             finally:
                 win.finish()

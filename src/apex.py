@@ -7,10 +7,11 @@ from pathlib import Path
 
 import hid
 
-from macrolib import KEYS, REINFORCE
+from macrolib import BUTTONS, KEYS, REINFORCE, checked_keys
 
 SLOT = 1
 PAGE = slice(230, 768)
+TARGET_OFFSETS = {13 + 3 * k for k in BUTTONS}
 
 
 def require(ok, msg):
@@ -28,10 +29,7 @@ def check_base(data):
         data[770:790].decode("utf-16le", errors="replace").rstrip("\0\uffff") == "HD2",
         "第 2 档名称不是 HD2",
     )
-    require(
-        data[230] == 5 and {i for i in range(32) if data[13 + 3 * i] == 32} == {4, *KEYS},
-        "HD2 的 5 个宏键与预期不符，未操作",
-    )
+    require(data[230] == 5, "HD2 的 5 个宏键与预期不符，未操作")
 
 
 def bodies(data):
@@ -44,10 +42,16 @@ def bodies(data):
         key, count, kind = struct.unpack_from("<BHB", data, p)
         end = p + 4 + count * 4
         require(
-            key in (4, *KEYS) and key not in slots and kind == 1 and 2 <= count <= 64 and end <= 768,
+            (key == 4 or key in BUTTONS)
+            and key not in slots
+            and kind == 1
+            and 2 <= count <= 64
+            and end <= 768,
             "宏数量、按键或模式不匹配",
         )
         slots[key] = data[p:end]
+    triggers = {i for i in range(32) if data[13 + 3 * i] == 32}
+    require(4 in slots and triggers == set(slots), "HD2 的 5 个宏键与预期不符，未操作")
     return slots
 
 
@@ -56,8 +60,7 @@ def directions(body):
 
 
 def show(data):
-    d = bodies(data)
-    return {k: directions(d[k]) for k in (*KEYS, 4)}
+    return {k: directions(block) for k, block in bodies(data).items()}
 
 
 def encode(key, macro):
@@ -72,29 +75,47 @@ def encode(key, macro):
     return bytes(out)
 
 
-def replace(data, selected):
-    groups = bodies(data)
-    require(directions(groups[4]) == REINFORCE, "A 键不是增援，已停止")
+def mapping(original, triggers):
+    """Derive the only allowed key table and macro slots from the session baseline."""
+    base = bodies(original)
+    require(directions(base[4]) == REINFORCE, "A 键不是增援，已停止")
+    keys = set(checked_keys(tuple(k for k in triggers if k != 4))) | {4}
+    header = bytearray(original[:231])
+    for key in keys ^ set(base):
+        offset = 13 + 3 * key
+        target, turbo = header[offset : offset + 2]
+        require(turbo == 0 and (target in (32, 255) or target < 16), "该按键已有连发或特殊映射，未覆盖")
+        # A vacated original macro key returns to its native function. Any other
+        # released key already carries its original mapping in this fresh copy.
+        header[offset] = 32 if key in keys else 255
+    incoming = iter(sorted(keys - set(base)))
+    order = [k if k in keys else next(incoming) for k in base]
+    return header, order
+
+
+def replace(data, selected, keys=tuple(KEYS)):
+    keys = checked_keys(keys)
+    base = bodies(data)
+    header, order = mapping(data, keys)
     require(len(selected) == len(set(x.seq for x in selected)) == 4, "必须是四个不同的配备")
-    for key, macro in zip(KEYS, selected):
-        groups[key] = encode(key, macro)
+    groups = {key: encode(key, macro) for key, macro in zip(keys, selected)}
+    groups[4] = base[4]
+    if groups == base:
+        return data
     out = bytearray(data)
+    out[:231] = header
     end = 236
-    for i, block in enumerate(groups.values()):
+    for i, key in enumerate(order):
+        block = groups[key]
         require(end + len(block) <= 768, "超出宏空间")
         out[231 + i] = (end - 236) // 4
         out[end : end + len(block)] = block
         end += len(block)
     if end < 768:
         out[end:768] = b"\xff" * (768 - end)
-    if all(bodies(data)[k] == v for k, v in groups.items()):
-        return data
-
     result = bytes(out)
-    require(
-        bodies(result) == groups and result[:230] == data[:230] and result[768:] == data[768:],
-        "宏写入范围异常",
-    )
+    require(bodies(result) == groups, "宏写入范围异常")
+    validate_edit(data, result)
     return result
 
 
@@ -208,8 +229,8 @@ class Pad:
         self.ask(162, bytes([SLOT]))
         require(self.read() == after, "应用后回读内容不一致")
 
-    def update(self, old, new):
-        validate_edit(old, new)
+    def update(self, old, new, *, original=None):
+        validate_edit(old, new, original)
         if old == new:
             return False
         require(self.read() == old, "读取后配置发生变化，已停止")
@@ -227,18 +248,22 @@ class Pad:
         return True
 
 
-def validate_edit(old, new):
-    before, after = bodies(old), bodies(new)
-    require(
-        old[:231] == new[:231]
-        and old[768:] == new[768:]
-        and list(before) == list(after)
-        and before[4] == after[4]
-        and directions(before[4]) == REINFORCE,
-        "拒绝改变 A、其他设置或宏键顺序",
-    )
-    for key in KEYS:
-        for block in (before[key], after[key]):
+def validate_edit(old, new, original=None):
+    baseline = old if original is None else original
+    base = bodies(baseline)
+    for data in (old, new):
+        blocks = bodies(data)
+        header, order = mapping(baseline, blocks)
+        require(
+            data[:231] == header
+            and data[768:] == baseline[768:]
+            and list(blocks) == order
+            and blocks[4] == base[4],
+            "拒绝改变 A、其他设置或宏键顺序",
+        )
+        for key, block in blocks.items():
+            if key == 4:
+                continue
             steps = list(struct.iter_unpack("<HBB", block[4:]))
             require(
                 len(steps) % 2 == 0
@@ -261,7 +286,10 @@ def partial_match(now, a, b):
 
 def runs(old, new):
     require(
-        old[:231] == new[:231] and old[768:] == new[768:] and len(old) == len(new) == 840, "写入范围异常"
+        len(old) == len(new) == 840
+        and old[768:] == new[768:]
+        and all(i in TARGET_OFFSETS or old[i] == new[i] for i in range(231)),
+        "写入范围异常",
     )
     start = None
     for n in range(43):
@@ -303,22 +331,22 @@ class Session:
         tmp.write_bytes(orig + last)
         os.replace(tmp, name)
 
-    def apply(self, pad, chosen, *, reactivate=False):
+    def apply(self, pad, chosen, *, keys=tuple(KEYS), reactivate=False):
         data = pad.read()
-        target = replace(data, chosen)
-        validate_edit(data, target)
         prev = self.get(pad)
         if prev and data not in prev and u16(data, 225) == u16(prev[0], 225):
             raise RuntimeError("手柄内容由其他程序改动，重启手柄后再试")
+        orig = prev[0] if prev and data == prev[1] else data
+        target = replace(orig, chosen, keys)
+        validate_edit(data, target, orig)
         if data == target:
             if reactivate:
                 require(pad.read() == data, "手柄内容已改变，请重新读取")
                 pad.activate(target)
             return False
-        orig = prev[0] if prev and data == prev[1] else data
         self.save(pad, orig, target)
         try:
-            return pad.update(data, target)
+            return pad.update(data, target, original=orig)
         except Exception:
             # Preserve a restore route if the previous RAM value was restored.
             try:
@@ -334,6 +362,6 @@ class Session:
         orig, last = prev
         data = pad.read()
         require(data in (orig, last), "配置已在外部变更，未覆盖。可重启手柄回到已保存的配置")
-        changed = pad.update(data, orig)
+        changed = pad.update(data, orig, original=orig)
         self.save(pad, orig, orig)
         return changed

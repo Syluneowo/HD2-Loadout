@@ -18,7 +18,19 @@ FLY = Path(
     )
 )
 KEYS = {22: "M5", 23: "M6", 7: "X", 8: "Y"}
+BUTTONS = {18: "M1", 19: "M2", 20: "M3", 21: "M4", **KEYS}
 REINFORCE = "02130"
+
+
+def checked_keys(keys):
+    if (
+        not isinstance(keys, (tuple, list))
+        or len(keys) != 4
+        or not all(type(k) is int and k in BUTTONS for k in keys)
+        or len(set(keys)) != 4
+    ):
+        raise ValueError("请从 M1～M6、X、Y 中选择四个不同的按键")
+    return tuple(keys)
 
 
 def decode(buf):

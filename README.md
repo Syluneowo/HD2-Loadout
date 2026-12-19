@@ -6,7 +6,7 @@ HD2-Loadout is a Windows companion for **Helldivers 2** and the **Flydigi Apex 5
 
 | Loadout order | First | Second | Third | Fourth | Unchanged |
 | --- | --- | --- | --- | --- | --- |
-| Button | M5 | M6 | X | Y | A · Reinforce |
+| Default button | M5 | M6 | X | Y | A · Reinforce |
 
 ## Before you start
 
@@ -35,10 +35,12 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 ## Use the app
 
 1. Choose **English** or **简体中文** in the upper right. The setting persists across launches.
-2. Click any card to search by name or direction sequence. Selecting an item already in another slot swaps the two. Gold borders mark pending changes. Click **Apply to controller** to send the four bindings. Reapplying the same set reactivates the profile without rewriting the macro data.
-3. **Save preset** stores a named set locally. **My presets** loads it for review. Applying is a separate action.
-4. For automatic switching, prepare the samples below, click **Start auto mode**, return to the game and select all four stratagems. Wait for the verification message. Clicking a card pauses automatic switching.
-5. **Read controller** shows the current RAM bindings. **Restore original** restores the saved session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
+2. Click the **button label** on each card to choose **M1–M6, X or Y**. Choosing an occupied button swaps the two labels. A keeps its original Reinforce macro.
+3. Click a **stratagem icon** to search by name or direction sequence. Drag the icon onto another card to swap only those two stratagems. Both buttons stay in place. Press Esc to cancel or focus an icon and press Ctrl + Left or Right to swap with a neighbor.
+4. Gold borders mark pending changes. Click **Apply to controller** to activate the bindings. A paddle temporarily replaces its original mapping while assigned. Releasing that paddle restores its previous mapping. A vacated original macro key returns to its native function.
+5. **Save preset** stores both buttons and stratagems. **My presets** loads a set for review. Older presets use M5, M6, X and Y. The selected button order is saved locally in `data/buttons.json`.
+6. For automatic switching, prepare the samples below, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
+7. **Read controller** shows the current RAM bindings. **Restore original** restores the session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
 
 ## Local image recognition
 
@@ -74,6 +76,6 @@ The installer checks the [official CPython 3.14.11 embedded archive](https://www
 .\.venv\Scripts\python.exe tools\check_tree.py
 ```
 
-Tests use synthetic profiles and a simulated controller. Hardware testing verified RAM readback and restoration with the Space Station desktop app closed. The background service stayed running. That test did not exercise in-game button playback.
+Tests use synthetic profiles and a simulated controller. On one Apex 5 with the Space Station desktop app closed, moving the four macros to M1–M4 was verified by reading back RAM. Restoring the original profile matched all 840 bytes. The background service stayed running. In-game playback was not tested.
 
 Keep `data/`, generated icons, player masks and personal builds private. They can contain device-specific backups, player information and third-party assets. See [maintenance notes](CONTRIBUTING.md) and [third-party references](NOTICE.md). This is an independent project with no affiliation to the game or hardware vendors. Check the applicable game and device rules before use.

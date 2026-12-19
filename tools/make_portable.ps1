@@ -47,6 +47,13 @@ if ($Controller) {
     & $python (Join-Path $root 'tools\import_library.py') --controller $Controller --data (Join-Path $target 'data')
     if ($LASTEXITCODE -ne 0) {throw 'Could not import the private macro names.'}
 }
+# Keep an icon available to Explorer when the installation is on another drive.
+$sourceIcon = Join-Path $src 'scope.ico'
+$iconHash = (Get-FileHash -LiteralPath $sourceIcon -Algorithm SHA256).Hash
+$iconDir = Join-Path $env:LOCALAPPDATA 'HD2-Loadout\Icons'
+New-Item -ItemType Directory -Path $iconDir -Force | Out-Null
+$shortcutIcon = Join-Path $iconDir ('HD2-Loadout-' + $iconHash.Substring(0,8) + '.ico')
+Copy-Item -LiteralPath $sourceIcon -Destination $shortcutIcon -Force
 $shell = New-Object -ComObject WScript.Shell
 foreach ($kind in @('HD2-Loadout','HD2-Loadout Auto')) {
     $shortcut = $shell.CreateShortcut((Join-Path $target "$kind.lnk"))
@@ -54,7 +61,7 @@ foreach ($kind in @('HD2-Loadout','HD2-Loadout Auto')) {
     $shortcut.Arguments = '"' + (Join-Path $src 'app.py') + '"'
     if ($kind -eq 'HD2-Loadout Auto') {$shortcut.Arguments += ' --auto'}
     $shortcut.WorkingDirectory = $target
-    $shortcut.IconLocation = (Join-Path $src 'scope.ico') + ',0'
+    $shortcut.IconLocation = $shortcutIcon + ',0'
     $shortcut.Save()
 }
 Write-Output "Local installation ready in $target"

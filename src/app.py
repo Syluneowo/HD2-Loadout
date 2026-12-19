@@ -42,8 +42,8 @@ from PySide6.QtWidgets import (
 import lang
 from engine import Engine
 from lang import text as tr
-from macrolib import ASSETS, DATA, KEYS
-from presets import Presets, complete, place
+from macrolib import ASSETS, BUTTONS, DATA, KEYS
+from presets import Loadout, Presets, complete, load_keys, place, save_keys, swap
 from vision import Scan, features
 
 ALIGN = Qt.AlignmentFlag
@@ -58,8 +58,11 @@ QLabel { background:transparent; border:none; }
 QToolTip { color:#eceff3; background:#22272c; padding:6px; border:1px solid #454d56; }
 QFrame#hero { border:1px solid #343a40; border-radius:12px; background:#1d2227; }
 QFrame#card { border:1px solid #30363c; border-radius:10px; background:#181d21; }
-QFrame#card:hover, QFrame#card:focus { border:1px solid #ffda47; background:#21282c; }
 QFrame#card[edited="true"] { border:1px solid #cba936; background:#23241e; }
+QFrame#card[highlight="true"] { border:1px solid #ffda47; background:#21282c; }
+QFrame#card[drop="true"] { border:2px solid #ffda47; background:#343126; }
+QLabel#ghost { background:#232a30; border:1px solid #ffda47; border-radius:10px; }
+QLabel#icon:focus { border:1px solid #ffda47; border-radius:7px; }
 QLineEdit {padding:9px; border:1px solid #414a51;background:#1b2126;border-radius:6px;}
 QLineEdit:focus {border-color:#ffda47;}
 QListWidget {background:transparent; outline:0; border:none;}
@@ -84,6 +87,9 @@ QPushButton:focus { border:1px solid #ffe077; }
 QPushButton:disabled { color:#626b74; background:#191d22; border-color:#252b30; }
 QPushButton#choice { text-align:left; padding:8px 32px 8px 12px; }
 QPushButton#choice:pressed { background:#34342b; border-color:#cba936; }
+QPushButton#choice[keycap="true"] { background:#2c3339; font:bold 16px "Segoe UI"; padding:4px 30px 4px 14px; }
+QPushButton#choice[keycap="true"]:hover { background:#374149; border-color:#84909b; }
+QPushButton#choice[keycap="true"]:pressed { background:#34342b; border-color:#ffda47; }
 QPushButton#start { background:#ffda47; color:#151819; border:none; font-weight:bold; font-size:16px; padding:13px 22px; }
 QPushButton#start:hover {background:#ffe57c;}
 QPushButton#start:disabled {background:#967f36; color:#433a21;}
@@ -93,7 +99,7 @@ QPushButton#muted { background:transparent; color:#bac5cd; border:none; padding:
 QPushButton#muted:hover { color:#ffda47; }
 QMenu { background:#1d2227; border:1px solid #414a53; padding:4px; }
 QMenu::item { padding:9px 16px; border-radius:5px; }
-QMenu#languages, QMenu#presets { border-radius:7px; }
+QMenu#languages, QMenu#presets, QMenu#buttons { border-radius:7px; }
 QMenu#languages::item { padding:9px 11px; }
 QMenu#presets::item { padding:9px 34px 9px 12px; }
 QMenu::item:selected { background:#333d46; }
@@ -213,14 +219,87 @@ def thumb(seq, sz=78):
     )
 
 
+class EquipmentIcon(QLabel):
+    """Keep an internal drag inside this window. File drops remain available for calibration."""
+
+    clicked = Signal()
+    moved = Signal(QPoint)
+    released = Signal(QPoint)
+    cancelled = Signal()
+    nudge = Signal(int)
+
+    def __init__(self):
+        super().__init__("＋")
+        self.setObjectName("icon")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAlignment(ALIGN.AlignCenter)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet("font-size:30px; color:#8897a4;")
+        self.origin = None
+        self.moving = False
+
+    def enterEvent(self, event):
+        self.parent().mark("highlight", True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.parent().mark("highlight", False)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.origin = event.globalPosition().toPoint()
+            self.moving = False
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.origin is None:
+            return
+        pos = event.globalPosition().toPoint()
+        if self.moving or (pos - self.origin).manhattanLength() >= QApplication.startDragDistance():
+            self.moving = True
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.moved.emit(pos)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton or self.origin is None:
+            return
+        pos = event.globalPosition().toPoint()
+        dragged = self.moving or (pos - self.origin).manhattanLength() >= QApplication.startDragDistance()
+        self.reset()
+        if dragged:
+            self.released.emit(pos)
+        elif self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+    def reset(self):
+        self.moving = False
+        self.origin = None
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def keyPressEvent(self, event):
+        key = event.key()
+        if key == Qt.Key.Key_Escape:
+            self.reset()
+            self.cancelled.emit()
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+        elif event.modifiers() == Qt.KeyboardModifier.ControlModifier and key in (
+            Qt.Key.Key_Left,
+            Qt.Key.Key_Right,
+        ):
+            self.nudge.emit(-1 if key == Qt.Key.Key_Left else 1)
+        else:
+            super().keyPressEvent(event)
+
+
 class Card(QFrame):
     edit = Signal(int)
+    assign = Signal(int)
 
     def __init__(self, index, key):
         super().__init__()
         self.index = index - 1
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.key = key
         self.setObjectName("card")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -228,18 +307,15 @@ class Card(QFrame):
         root.setContentsMargins(15, 14, 15, 16)
         root.setSpacing(6)
         top = row()
-        chip = QLabel(key)
-        chip.setObjectName("chip")
-        chip.setAlignment(ALIGN.AlignCenter)
-        chip.setFixedSize(52, 36)
-        top.addWidget(chip, 0, ALIGN.AlignVCenter)
+        self.keybtn = ChoiceButton(key, lambda: self.assign.emit(self.index))
+        self.keybtn.setProperty("keycap", True)
+        self.keybtn.setFixedWidth(78)
+        top.addWidget(self.keybtn, 0, ALIGN.AlignVCenter)
         top.addStretch()
-        self.changebtn = ChoiceButton("", lambda: self.edit.emit(self.index))
-        # The card already handles Enter and Space. Keep just one tab stop per slot.
-        self.changebtn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        top.addWidget(self.changebtn, 0, ALIGN.AlignVCenter)
+        top.addWidget(label(f"{index:02}", 13, "#8e9ca8", True), 0, ALIGN.AlignVCenter)
         root.addLayout(top)
-        self.image = label("＋", 33, "#57626b", False, ALIGN.AlignCenter)
+        self.image = EquipmentIcon()
+        self.image.clicked.connect(lambda: self.edit.emit(self.index))
         self.image.setFixedHeight(86)
         root.addWidget(self.image)
         self.name = label("", 16, WHITE, True, ALIGN.AlignCenter)
@@ -257,25 +333,20 @@ class Card(QFrame):
         root.addWidget(self.note)
         self.paint_value(None)
 
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(
-            event.position().toPoint()
-        ):
-            self.edit.emit(self.index)
-
-    def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            self.edit.emit(self.index)
-        else:
-            super().keyPressEvent(event)
+    def mark(self, name, value):
+        if self.property(name) != value:
+            self.setProperty(name, value)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.update()
 
     def paint_value(self, macro, hit=None, patch=None, dirty=False):
-        self.changebtn.setText(tr("更换配备"))
-        self.changebtn.setAccessibleName(self.key + " " + tr("更换配备"))
-        self.setProperty("edited", dirty)
-        self.style().unpolish(self)
-        self.style().polish(self)
-        self.setAccessibleName(self.key + " " + tr("更换配备"))
+        self.keybtn.setText(self.key)
+        self.keybtn.setAccessibleName(tr("选择按键") + " " + self.key)
+        self.keybtn.setToolTip(tr("选择按键。选中已占用的按键时，两格的按键会互换。"))
+        self.image.setAccessibleName(self.key + " " + tr("选择配备"))
+        self.image.setToolTip(tr("点击选择配备，拖到另一格交换。也可按 Ctrl + ← / →。"))
+        self.mark("edited", dirty)
         if macro is None:
             self.name.setText(tr("等待配备"))
             self.name.setToolTip("")
@@ -285,6 +356,7 @@ class Card(QFrame):
             self.note.setStyleSheet("color:#8f9ca6;font-size:12px;")
             return
         name = lang.title(macro)
+        self.image.setAccessibleName(self.key + " " + tr("选择配备") + " · " + name)
         self.name.setStyleSheet(
             f"font-weight:bold;font-size:{16 if len(name) < (16 if lang.English else 9) else 13}px;"
         )
@@ -293,7 +365,7 @@ class Card(QFrame):
         self.arrows.setText(macro.arrows if len(macro.seq) <= 7 else macro.arrows.replace(" ", ""))
         pix = thumb(macro.seq) if hit is None or hit.ok else preview(patch)
         if pix.isNull():
-            self.image.setText(self.key)
+            self.image.setText("＋")
         else:
             self.image.setPixmap(pix)
         ok = "Match " if lang.English else "相似度 "
@@ -313,6 +385,7 @@ class Picker(QDialog):
         super().__init__(parent)
         self.lib = lib
         self.selection = seqs
+        self.keys = parent.keys
         self.index = index
         self.chosen = None
         self.category = ""
@@ -322,7 +395,7 @@ class Picker(QDialog):
         layout.setContentsMargins(18, 18, 18, 15)
         layout.setSpacing(11)
         head = row()
-        chip = QLabel(tuple(KEYS.values())[index])
+        chip = QLabel(BUTTONS[self.keys[index]])
         chip.setObjectName("chip")
         head.addWidget(chip)
         head.addWidget(label(tr("选择配备"), 19, WHITE, True))
@@ -384,7 +457,7 @@ class Picker(QDialog):
         seq = item.data(Qt.ItemDataRole.UserRole)
         msg = lang.title(self.lib[seq]) + "     " + self.lib[seq].arrows
         if seq in self.selection and self.selection.index(seq) != self.index:
-            key = tuple(KEYS.values())[self.selection.index(seq)]
+            key = BUTTONS[self.keys[self.selection.index(seq)]]
             msg += "    Swap with " + key if lang.English else "    与 " + key + " 交换"
         self.footer.setText(msg)
 
@@ -446,14 +519,23 @@ class Window(QWidget):
         self.enabled = False
         self.pending = True
         self.transferring = False
-        self.binding = ("",) * 4
-        self.selection = self.binding
+        self.device = {}
+        self.selection = ("",) * 4
+        self.key_error = False
+        try:
+            self.keys = load_keys(APPDIR)
+        except (ValueError, OSError):
+            self.keys = tuple(KEYS)
+            self.key_error = True
+        self.drop_index = None
+        self.request = None
+        self.read_layout = False
         self.last_scan = None
         self.source_id = "战略配备"
         self.msg = ("准备读取 HD2", "正在检查宏库和当前档位。")
         self.connection_id = "正在读取手柄"
         self.presets = Presets(APPDIR)
-        self.next_edit = None
+        self.after_pause = None
         self.preview_result = None
         self.initial = initial
         self.autostart = auto
@@ -509,12 +591,24 @@ class Window(QWidget):
         section.addWidget(label(" /   20 ms", 13, DIM))
         main.addLayout(section)
         cards = row(12)
-        for i, key in enumerate(KEYS.values(), 1):
-            card = Card(i, key)
+        for i, key in enumerate(self.keys):
+            card = Card(i + 1, BUTTONS[key])
+            card.keybtn.setFixedHeight(self.locale.sizeHint().height())
             card.edit.connect(self.edit)
+            card.assign.connect(self.select_button)
+            card.image.moved.connect(lambda pos, src=i: self.drag_icon(src, pos))
+            card.image.released.connect(lambda pos, src=i: self.drop_icon(src, pos))
+            card.image.cancelled.connect(self.cancel_drag)
+            card.image.nudge.connect(lambda delta, src=i: self.exchange(src, src + delta))
             self.cards.append(card)
             cards.addWidget(card, 1)
         main.addLayout(cards, 2)
+        self.ghost = QLabel(self)
+        self.ghost.setObjectName("ghost")
+        self.ghost.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.ghost.setFixedSize(72, 72)
+        self.ghost.setAlignment(ALIGN.AlignCenter)
+        self.ghost.hide()
         controls = row(9)
         self.readbtn = button("读取手柄", lambda: self.send("profile"))
         self.applybtn = button(tr("载入手柄"), self.apply_manual, "apply")
@@ -634,7 +728,7 @@ class Window(QWidget):
         if self.tray.isVisible():
             if isinstance(message, tuple):
                 message = "  ·  ".join(
-                    k + " " + lang.title(self.lib[s]) for k, s in zip(KEYS.values(), message)
+                    BUTTONS[k] + " " + lang.title(self.lib[s]) for k, s in zip(self.keys, message)
                 )
             self.tray.showMessage(tr(BRIEF), tr(message), QSystemTrayIcon.MessageIcon.Information, 2400)
 
@@ -647,6 +741,18 @@ class Window(QWidget):
             else f"飞智八爪鱼 5   /   第 2 档 HD2   /   {count} 个配备图标"
         )
 
+    @property
+    def binding(self):
+        return tuple(self.device.get(k, "") for k in self.keys)
+
+    def device_order(self, preferred):
+        # Keep common buttons in place. The remaining physical bindings fill gaps
+        # when a saved layout differs from the controller after a power cycle.
+        extras = iter(
+            k for k in dict.fromkeys((*KEYS, *BUTTONS)) if k in self.device and k not in preferred
+        )
+        return tuple(k if k in self.device else next(extras, k) for k in preferred)
+
     def display(self, result, source):
         self.source_id = source
         self.last_scan = result if isinstance(result, Scan) else None
@@ -654,11 +760,18 @@ class Window(QWidget):
         if self.last_scan:
             self.selection = result.seqs if result.hits else ("",) * 4
             if source == "手柄已回读":
-                self.binding = self.selection
+                self.device = dict(zip(self.keys, self.selection))
+        elif source == "手柄当前配置":
+            self.device = dict(result)
+            order = self.device_order(tuple(KEYS) if self.request == "restore" else self.keys)
+            self.read_layout = self.request in ("profile", "restore")
+            if self.read_layout or self.key_error:
+                self.keys = order
+            self.selection = tuple(self.device.get(k, "") for k in order)
+            if self.device and order != self.keys:
+                self.source_id = "手动配备"
         else:
             self.selection = tuple(result)
-            if source == "手柄当前配置":
-                self.binding = self.selection
         self.draw_cards()
 
     def draw_cards(self):
@@ -670,6 +783,7 @@ class Window(QWidget):
             else ""
         )
         for i, card in enumerate(self.cards):
+            card.key = BUTTONS[self.keys[i]]
             if scan and scan.hits:
                 hit = scan.hits[i]
                 card.paint_value(self.lib.get(hit.seq), hit, scan.patches[i])
@@ -693,6 +807,8 @@ class Window(QWidget):
             b.setEnabled(manual)
         for card in self.cards:
             card.setEnabled(idle and bool(self.lib))
+        if not idle:
+            self.cancel_drag()
         ok = (
             manual
             and complete(self.selection, self.lib)
@@ -704,12 +820,96 @@ class Window(QWidget):
         self.learnbtn.setVisible(bool(self.preview_result and self.preview_result.patches))
         self.learnbtn.setEnabled(manual)
 
-    def edit(self, index):
-        if self.pending or self.transferring:
-            return
+    def defer_edit(self, callback):
+        if self.pending or self.transferring or self.quitting:
+            return True
         if self.enabled:
-            self.next_edit = index
+            self.after_pause = callback
             self.send("pause")
+            return True
+        return False
+
+    def stage_keys(self, keys, seqs):
+        try:
+            save_keys(APPDIR, keys)
+        except (ValueError, OSError) as exc:
+            self.status("操作未完成", str(exc))
+            return
+        self.key_error = False
+        self.keys = keys
+        self.stage(seqs)
+
+    def select_button(self, index):
+        if self.defer_edit(lambda: self.select_button(index)):
+            return
+        button = self.cards[index].keybtn
+        menu = QMenu(button)
+        menu.setObjectName("buttons")
+        for key, name in BUTTONS.items():
+            if name == "X":
+                menu.addSeparator()
+            action = menu.addAction(name)
+            action.setData(key)
+            action.setCheckable(True)
+            action.setChecked(key == self.keys[index])
+        chosen = button.choose(menu)
+        if chosen is not None and (chosen != self.keys[index] or self.key_error):
+            base = self.selection if not self.last_scan or self.last_scan.valid else self.binding
+            self.stage_keys(place(self.keys, index, chosen), base)
+
+    def target_at(self, pos):
+        return next((c.index for c in self.cards if c.rect().contains(c.mapFromGlobal(pos))), None)
+
+    def drag_icon(self, source, pos):
+        if self.pending or self.transferring or self.quitting or not self.selection[source]:
+            return
+        if self.ghost.isHidden():
+            pix = self.cards[source].image.pixmap()
+            if pix and not pix.isNull():
+                self.ghost.setPixmap(
+                    pix.scaled(
+                        60,
+                        60,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+            else:
+                self.ghost.setText(BUTTONS[self.keys[source]])
+            self.ghost.raise_()
+            self.ghost.show()
+        self.ghost.move(self.mapFromGlobal(pos) - QPoint(36, 36))
+        target = self.target_at(pos)
+        self.drop_index = target if target != source else None
+        for c in self.cards:
+            c.mark("drop", c.index == self.drop_index)
+
+    def cancel_drag(self):
+        self.drop_index = None
+        self.ghost.hide()
+        for c in self.cards:
+            if c.image.origin is not None:
+                c.image.reset()
+            if c.property("drop"):
+                c.mark("drop", False)
+
+    def drop_icon(self, source, pos):
+        target = self.target_at(pos)
+        self.cancel_drag()
+        if target is not None:
+            self.exchange(source, target)
+
+    def exchange(self, source, target):
+        if source == target or not 0 <= target < len(self.cards) or not self.selection[source]:
+            return
+        if self.last_scan and not self.last_scan.valid:
+            return
+        seqs = swap(self.selection, source, target)
+        if not self.defer_edit(lambda: self.stage(seqs)):
+            self.stage(seqs)
+
+    def edit(self, index):
+        if self.defer_edit(lambda: self.edit(index)):
             return
         base = self.selection if not self.last_scan or self.last_scan.valid else self.binding
         picker = Picker(self.lib, base, index, self)
@@ -729,7 +929,7 @@ class Window(QWidget):
             and (not self.last_scan or self.last_scan.valid)
             and complete(self.selection, self.lib)
         ):
-            self.send("apply", tuple(self.selection))
+            self.send("apply", Loadout(self.keys, tuple(self.selection)))
 
     def question(self, message):
         dlg = QMessageBox(QMessageBox.Icon.Question, tr(BRIEF), tr(message), parent=self)
@@ -751,14 +951,14 @@ class Window(QWidget):
         try:
             if name in self.presets.entries() and not self.question("覆盖同名方案？"):
                 return
-            self.presets.save(name, self.selection, self.lib)
+            self.presets.save(name, self.selection, self.lib, self.keys)
             self.status("方案已保存", name)
         except (OSError, ValueError) as e:
             self.status("操作未完成", str(e))
 
     def open_presets(self):
         try:
-            doc = self.presets.entries()
+            doc = self.presets.plans()
             menu = QMenu(self.presetbtn)
             menu.setObjectName("presets")
             if not doc:
@@ -768,7 +968,13 @@ class Window(QWidget):
             for name, value in doc.items():
                 action = menu.addAction(name.replace("&", "&&"))
                 action.setData(("load", name))
-                action.setToolTip("  /  ".join(lang.title(self.lib[s]) for s in value if s in self.lib))
+                action.setToolTip(
+                    "  /  ".join(
+                        BUTTONS[k] + " " + lang.title(self.lib[s])
+                        for k, s in zip(value.keys, value.seqs)
+                        if s in self.lib
+                    )
+                )
             menu.setToolTipsVisible(True)
             if doc:
                 menu.addSeparator()
@@ -779,9 +985,9 @@ class Window(QWidget):
             if chosen:
                 action, name = chosen
                 if action == "load":
-                    if not complete(doc[name], self.lib):
+                    if not complete(doc[name].seqs, self.lib):
                         raise ValueError("方案中的配备已不在当前宏库")
-                    self.stage(doc[name])
+                    self.stage_keys(*doc[name])
                 elif self.question("删除所选方案？"):
                     self.presets.remove(name)
                     self.status("方案已删除", name)
@@ -799,14 +1005,24 @@ class Window(QWidget):
 
     def finished(self):
         self.pending = False
+        self.request = None
+        if self.read_layout:
+            self.read_layout = False
+            try:
+                save_keys(APPDIR, self.keys)
+                self.key_error = False
+            except (OSError, ValueError) as exc:
+                self.status("按键顺序未保存", str(exc))
         self.sync_buttons()
-        if self.next_edit is not None:
-            index = self.next_edit
-            self.next_edit = None
-            QTimer.singleShot(0, lambda: self.edit(index))
+        if self.after_pause is not None:
+            callback = self.after_pause
+            self.after_pause = None
+            QTimer.singleShot(0, callback)
         if not self.initialized:
             self.initialized = True
-            if self.initial:
+            if self.key_error:
+                self.status("按键设置无效", "请重新选择按键或读取手柄。自动切换已暂停。")
+            elif self.initial:
                 self.send("preview", self.initial)
             elif self.autostart:
                 self.send("start")
@@ -814,6 +1030,12 @@ class Window(QWidget):
     def send(self, op, data=None):
         if self.pending or self.quitting:
             return
+        if op in ("start", "apply") and self.key_error:
+            self.status("按键设置无效", "请重新选择按键或读取手柄。自动切换已暂停。")
+            return
+        if op == "start":
+            data = self.keys
+        self.request = op
         self.pending = True
         self.worker.can_apply = False
         self.sync_buttons()
@@ -823,7 +1045,7 @@ class Window(QWidget):
         if not self.enabled:
             self.preview_result = None
             if self.source_id in ("截图预览", "手动配备"):
-                self.display(self.binding, "手柄当前配置")
+                self.display(self.device, "手柄当前配置")
         self.send("pause" if self.enabled else "start")
 
     def restore(self):
@@ -863,7 +1085,8 @@ class Window(QWidget):
         layout.addWidget(label(tr("只为识别有误的图标指定正确宏"), 17, WHITE, True))
         layout.addWidget(label(tr("只保存选中格的小图。新样本会在下次识别时生效。"), 13, DIM))
         choices = []
-        for k, patch in zip(KEYS.values(), res.patches):
+        for key, patch in zip(self.keys, res.patches):
+            k = BUTTONS[key]
             line = row(14)
             line.addWidget(label(k, 16, GOLD, True))
             img = QLabel()
@@ -913,14 +1136,14 @@ class Window(QWidget):
     def help(self):
         message = (
             "1. Connect one Apex 5 and select slot 2 (HD2). Space Station can stay closed.\n\n"
-            "2. Click a card to pick a stratagem. Choosing an occupied item swaps slots. Click Apply to controller to activate all four. Save preset stores a local copy.\n\n"
-            "3. For auto mode, select all four items on the Chinese loadout screen and wait for verification. Clicking a card pauses auto mode. Minimize to the tray.\n\n"
+            "2. Click a button label to choose M1–M6, X or Y. Selecting an assigned button swaps the two labels. Click an icon to choose a stratagem. Drag it onto a slot to swap just the two stratagems. Esc cancels a drag.\n\n"
+            "3. Apply to controller activates the four mappings. Presets include buttons and stratagems. Auto mode uses your selected buttons on the Chinese loadout screen. Editing pauses auto mode.\n\n"
             "4. Restore original undoes temporary changes. Restarting the controller reloads its saved profile. Do not change slots while writing.\n\n"
             "Changing the assistant language does not change game recognition. Paste or drop a screenshot while paused to calibrate."
             if lang.English
             else "1. 连接八爪鱼 5，切到第 2 档 HD2。飞智空间站可以保持关闭。\n\n"
-            "2. 点卡片更换配备，选中其他格的配备会交换位置。点「载入手柄」让四键生效，也可以保存到「我的方案」。\n\n"
-            "3. 自动模式下在中文武装配置页选满四格，等同步提示。点击卡片会暂停自动切换。最小化后在托盘运行。\n\n"
+            "2. 点左上角选 M1～M6、X 或 Y。选已占用的按键会交换两个键位。点图标选配备，拖到另一格只交换两件配备。按 Esc 取消拖动。\n\n"
+            "3. 点「载入手柄」生效。「保存方案」同时保存键位与配备。自动模式按设定键位匹配中文武装配置页的四格，手动编辑会暂停自动切换。\n\n"
             "4. 用「恢复原配置」撤销本次改动，也可重启手柄回到上次保存的配置。同步时请勿换档。\n\n"
             "界面语言不影响游戏识别。暂停后可粘贴或拖入截图校准图标。"
         )
@@ -933,6 +1156,8 @@ class Window(QWidget):
 
     def changeEvent(self, event):
         super().changeEvent(event)
+        if event.type() == event.Type.WindowDeactivate and hasattr(self, "ghost"):
+            self.cancel_drag()
         if (
             event.type() == event.Type.WindowStateChange
             and self.isMinimized()
@@ -991,7 +1216,7 @@ def diagnostic(file):
             lines.extend([win.head.text(), win.sub.text()])
             lines.extend(
                 key + "  " + card.name.text() + "  " + card.note.text()
-                for key, card in zip(KEYS.values(), win.cards)
+                for key, card in zip((BUTTONS[k] for k in win.keys), win.cards)
             )
             win.grab().save(str(APPDIR / "识别预览.png"))
         log.write_text("\n".join(lines) + "\n", "utf-8-sig")

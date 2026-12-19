@@ -5,7 +5,8 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from apex import Pad, Session, bodies, encode, require, show, validate_edit
 from capture import Reader, game
-from macrolib import KEYS, catalog, library
+from macrolib import KEYS, catalog, checked_keys, library
+from presets import Loadout
 from vision import Recognizer, Stability, load_image
 
 
@@ -32,6 +33,7 @@ class Engine(QObject):
         self.can_apply = False
         self.stopping = False
         self.verified = None
+        self.auto_keys = tuple(KEYS)
 
     def say(self, title, detail=""):
         msg = (title, detail)
@@ -65,13 +67,14 @@ class Engine(QObject):
         )
         return [self.lib[s] for s in seqs]
 
-    def commit(self, pad, seqs, reactivate):
+    def commit(self, pad, seqs, reactivate, keys=tuple(KEYS)):
+        keys = checked_keys(keys)
         chosen = self.choices(seqs)
-        changed = self.session.apply(pad, chosen, reactivate=reactivate)
+        changed = self.session.apply(pad, chosen, keys=keys, reactivate=reactivate)
         expected = pad.read()
         validate_edit(expected, expected)
         group = bodies(expected)
-        require(all(group[k] == encode(k, m) for k, m in zip(KEYS, chosen)), "四键宏与选项不一致")
+        require(all(group[k] == encode(k, m) for k, m in zip(keys, chosen)), "四键宏与选项不一致")
         return (pad.uid, pad.tag, expected), changed
 
     def verify(self, token):
@@ -81,14 +84,14 @@ class Engine(QObject):
         with Pad() as other:
             require(other.uid == uid and other.tag == tag, "设备或档位已切换，未确认结果")
             require(other.read() == expected, "重新连接后配置有变化，请检查其他改键程序")
-        self.verified = tuple(show(expected)[k] for k in KEYS)
+        self.verified = {k: v for k, v in show(expected).items() if k != 4}
         self.connected.emit("八爪鱼 5 已连接")
         logging.info("verified HD2 profile over a new connection")
 
-    def load_manual(self, seqs):
+    def load_manual(self, seqs, keys=tuple(KEYS)):
         self.say("正在载入四键配备", "正在核对 HD2 档位，请不要切换手柄配置。")
         with Pad() as pad:
-            token, changed = self.commit(pad, seqs, True)
+            token, changed = self.commit(pad, seqs, True, keys)
         self.verify(token)
         self.display.emit(self.verified, "手柄当前配置")
         self.say(
@@ -100,10 +103,9 @@ class Engine(QObject):
             with Pad() as pad:
                 data = pad.read()
             self.connected.emit("八爪鱼 5 已连接")
-            mapped = show(data)
-            self.verified = tuple(mapped[k] for k in KEYS)
-            self.display.emit(tuple(mapped[k] for k in KEYS), "手柄当前配置")
-            self.say("已读取 HD2", "点击任意卡片更换配备，也可以开始自动切换。")
+            self.verified = {k: v for k, v in show(data).items() if k != 4}
+            self.display.emit(self.verified, "手柄当前配置")
+            self.say("已读取 HD2", "点按键改绑定，点图标选配备，拖动图标交换位置。")
         except Exception as e:
             self.connected.emit("手柄未就绪")
             self.say("等待连接 HD2", str(e))
@@ -123,6 +125,7 @@ class Engine(QObject):
                 return
             self.off()
             if action == "start":
+                self.auto_keys = checked_keys(arg if arg is not None else tuple(KEYS))
                 self.reload()
                 if self.detector.head is None or self.detector.name is None or not self.detector.count:
                     raise ValueError("请先按 README 准备定位样本和图标。手动载入仍可使用。")
@@ -141,7 +144,9 @@ class Engine(QObject):
                 self.reload()
                 self.profile()
             elif action == "apply":
-                self.load_manual(tuple(arg))
+                if not isinstance(arg, Loadout):
+                    raise ValueError("配置文件格式错误")
+                self.load_manual(arg.seqs, arg.keys)
             elif action in ("preview", "array"):
                 self.reload()
                 img = load_image(arg) if action == "preview" else arg
@@ -207,7 +212,9 @@ class Engine(QObject):
                 ):
                     self.stable.clear()
                     return
-                token, changed = self.commit(pad, result.seqs, self.last_seen != result.seqs)
+                token, changed = self.commit(
+                    pad, result.seqs, self.last_seen != result.seqs, self.auto_keys
+                )
             self.verify(token)
             self.last_time = time.monotonic()
             self.last_seen = result.seqs

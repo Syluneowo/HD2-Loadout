@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from apex import Pad, encode, u16  # noqa: E402
+from apex import Pad, bodies, encode, u16  # noqa: E402
 from macrolib import KEYS, REINFORCE, Macro  # noqa: E402
 
 
@@ -23,6 +23,10 @@ LIB = {seq: macro(seq) for seq in (*CODES, REINFORCE)}
 def slot():
     buf = bytearray([255] * 840)
     buf[:3] = b"\x01\x03M"
+    for key in range(32):
+        buf[13 + 3 * key : 16 + 3 * key] = bytes([255, 0, 0])
+    for key, target in enumerate((5, 4, 8, 7), 18):
+        buf[13 + 3 * key] = target
     buf[225:227] = struct.pack("<H", 700)
     buf[770:776] = "HD2".encode("utf-16le")
     buf[230] = 5
@@ -54,6 +58,8 @@ class FakePad(Pad):
 
     def read(self, validate=True):
         self.guard()
+        if validate:
+            bodies(self.data)
         return bytes(self.data)
 
     def ask(self, cmd, payload=b""):
@@ -64,7 +70,8 @@ class FakePad(Pad):
             return bytes(6) + bytes([self.active, 0, 0]) + self.tag.to_bytes(2, "little")
         if cmd == 164:
             k, self.start, self.limit, n = payload
-            assert k == 1 and n == 20 and 11 <= self.start and self.start + self.limit <= 39
+            packets = set(range(self.start, self.start + self.limit))
+            assert k == 1 and n == 20 and packets <= {1, 3, 4, *range(11, 39)}
         elif cmd == 165:
             assert payload[0] < self.limit
             i = (self.start + payload[0]) * 20
