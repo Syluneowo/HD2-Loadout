@@ -61,6 +61,12 @@ With [uv](https://docs.astral.sh/uv/) installed, use PowerShell to create two sh
 
 The installer checks the [official CPython 3.14.11 embedded archive](https://www.python.org/downloads/release/python-31411/) and its interpreter signatures. Your shortcuts launch the Python source with that runtime. The Python Software Foundation signature covers the interpreter only. Keep Windows security features enabled.
 
+### Upgrading from the old EXE
+
+1. Exit the previous app, including its tray icon. Keep a backup of the old installation. Copy your own `data` folder into the new installation before its first launch to retain presets, calibration and controller backups. Prepare the recognition templates separately as described above.
+2. Open **HD2-Loadout** in the new folder for manual mode. The language selector in the top right identifies the new interface. **HD2-Loadout Auto** starts automatic mode when the app is closed. If already running, use **Start auto mode** in the open window.
+3. Replace old desktop shortcuts with copies of the new shortcuts. If Windows shows a warning naming `HD2-Loadout.exe`, cancel it and check the shortcut's **Target** in Properties. An older shortcut can still point to a backup. The new target is `runtime\pythonw.exe` with `src\app.py` as the script.
+
 ## Testing and privacy
 
 ```powershell

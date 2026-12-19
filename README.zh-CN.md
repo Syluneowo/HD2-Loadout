@@ -61,6 +61,12 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 
 安装器核验 [CPython 3.14.11 官方嵌入包](https://www.python.org/downloads/release/python-31411/) 和解释器签名，快捷方式用该运行环境启动项目源码。Python Software Foundation 的签名只覆盖解释器。请保持 Windows 安全防护开启。
 
+### 从旧版 EXE 升级
+
+1. 退出旧版助手，确认托盘里的旧窗口也已关闭。先备份旧目录，再把自己的 `data` 目录复制到尚未启动的新版目录中，保留方案、校准样本和手柄恢复记录。自动识别还需按上文准备定位样本和图标。
+2. 从新目录打开「HD2-Loadout」进入手动模式，右上角可以切换语言。助手未运行时可以用「HD2-Loadout Auto」直接启动自动模式。助手已运行时，请在窗口内点「开始自动切换」。
+3. 用新目录里的快捷方式替换桌面上的旧入口。若 Windows 提示的应用名为 `HD2-Loadout.exe`，请取消并检查快捷方式属性里的「目标」。旧入口可能仍然指向备份。新入口的目标是 `runtime\pythonw.exe`，启动参数中包含 `src\app.py`。
+
 ## 测试与隐私
 
 ```powershell
