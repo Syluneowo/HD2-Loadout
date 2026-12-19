@@ -33,7 +33,15 @@ def check():
             continue
         if (
             path.suffix not in allowed
-            and str(path) not in (".gitignore", ".gitattributes", "LICENSE", "src/assets/icons.json")
+            and str(path)
+            not in (
+                ".gitignore",
+                ".gitattributes",
+                "LICENSE",
+                "src/assets/icons.json",
+                "tools/Launcher.cs",
+                "tools/Updater.cs",
+            )
         ) or path.parts[0] in {"data", "research", "local", "private", "build", "dist"}:
             errors.append(path)
             continue

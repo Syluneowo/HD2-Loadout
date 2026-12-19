@@ -3,8 +3,9 @@
 import re
 from functools import lru_cache
 
-from macrolib import REINFORCE, catalog
+from macrolib import REINFORCE, WIKI_ZH, catalog
 from presets import read_json, save_json
+from zh_names import ALIASES, TITLES
 
 EN = {
     "键鼠模式已就绪": "Keyboard and mouse ready",
@@ -106,7 +107,8 @@ EN = {
     "当前画面非 16∶9，已暂停识别": "Paused. Use a 16∶9 game window",
     "等待「武装配置」页面": "Waiting for the loadout screen",
     "自动识别需先准备本地图标和定位样本": "Prepare local icons and calibration first",
-    "请先按 README 准备定位样本和图标。手动载入仍可使用。": "Prepare icons and calibration as described in the README. Manual mode is ready.",
+    "请先设置游戏昵称或定位样本": "Set your player name or calibrate from a screenshot first",
+    "请在「使用说明」的「自动识别」页设置游戏昵称或定位样本。": "Open Help and select Recognition to set a player name or calibrate from a screenshot.",
     "未定位到你的玩家名": "Your player name was not found",
     "等待选满 4 个战略配备": "Waiting for all four stratagems",
     "图标不够明确，保留原配置": "Uncertain match. Keeping current bindings",
@@ -244,5 +246,32 @@ def english_title(m):
     return m.wiki_title or titles().get(m.seq, m.name.split(" - ", 1)[-1])
 
 
+def chinese_title(m):
+    name = m.name.split(" - ", 1)[-1].strip()
+    # The factory English name is also the reference icon filename. Only
+    # translate that fallback. A user's own label still takes priority.
+    if name and name != english_title(m):
+        return name
+    if m.seq == REINFORCE:
+        return "增援"
+    return TITLES.get(m.seq) or WIKI_ZH.get(m.wiki_title) or english_title(m)
+
+
 def title(m):
-    return english_title(m) if English else m.name.split(" - ", 1)[-1]
+    return english_title(m) if English else chinese_title(m)
+
+
+def searchable(m):
+    """Include both locales and the public name even for a privately renamed macro."""
+    terms = (
+        m.name,
+        english_title(m),
+        chinese_title(m),
+        TITLES.get(m.seq, ""),
+        WIKI_ZH.get(m.wiki_title, ""),
+        ALIASES.get(m.seq, ""),
+        m.seq,
+        m.arrows,
+        m.arrows.replace(" ", ""),
+    )
+    return " ".join(dict.fromkeys(term for term in terms if term))

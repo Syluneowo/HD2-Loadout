@@ -15,7 +15,7 @@ _STYLE = "fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miter
 _INK = {"支": 0, "防": 1, "鹰": 2, "轨": 2}  # vision.features uses BGR order.
 _NUM = r"-?(?:[0-9]{1,4}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})"
 _TRANSLATE = re.compile(rf"translate\(({_NUM}) ({_NUM})\)(?:scale\(({_NUM})\))?")
-_ARITY = {"m": 2, "l": 2, "h": 1, "v": 1, "s": 4, "c": 6, "a": 7, "z": 0}
+_ARITY = {"m": 2, "l": 2, "h": 1, "v": 1, "s": 4, "q": 4, "c": 6, "a": 7, "z": 0}
 _TOKEN = re.compile(r"[a-zA-Z]|-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)")
 # The current Affinity exports use these paths for the canvas and outer frame.
 _CANVAS = "M276 306h256v256H276z"
@@ -27,12 +27,12 @@ def _check(condition):
         raise ValueError("Unsupported or malformed wiki icon")
 
 
-def _geometry(data):
+def _geometry(data, *, token_limit=1024):
     """Validate command arities and bound path complexity before Qt sees any numbers."""
     _check(data.startswith(("M", "m")) and len(data) <= 8192)
     _check(not _TOKEN.sub("", data).strip(" ,\n\r\t"))
     tokens = _TOKEN.findall(data)
-    _check(len(tokens) <= 1024)
+    _check(len(tokens) <= token_limit)
     i = 0
     while i < len(tokens):
         cmd = tokens[i].lower()
@@ -108,7 +108,7 @@ def _static_svg(svg):
                     continue
                 geometry = _geometry(data)
                 move = (inherited + " " + _transform(transform)).strip()
-                if style not in ("fill:none", "fill:#011419"):
+                if style not in ("fill:none", "fill:#011419", "fill:#190301", "fill:#081901"):
                     ET.SubElement(
                         clean,
                         "path",
@@ -125,8 +125,13 @@ def _static_svg(svg):
 
 def render_icon(svg: bytes, group: str) -> bytes:
     """Return a 188px reference PNG suitable for the recognizer, without a GUI application."""
+    return _render_static(_static_svg(svg), group)
+
+
+def _render_static(clean: bytes, group: str) -> bytes:
+    """Rasterize a newly constructed, validated document, never raw downloaded SVG."""
     _check(isinstance(group, str) and group in _INK)
-    renderer = QSvgRenderer(_static_svg(svg))
+    renderer = QSvgRenderer(clean)
     _check(renderer.isValid())
     image = QImage(188, 188, QImage.Format.Format_RGB32)
     image.fill(0xFF292929)

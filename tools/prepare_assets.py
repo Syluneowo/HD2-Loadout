@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -11,7 +12,9 @@ from PySide6.QtGui import QGuiApplication, QImage, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "src" / "assets"
+sys.path.insert(0, str(ROOT / "src"))
+from reference import ASSETS, calibrate, save_name  # noqa: E402
+
 REV = "2fe1d2ceb5397a3b14849afe43a14feb2f21ac58"
 
 
@@ -45,29 +48,6 @@ def make_icons(source):
     return app
 
 
-def calibrate(frame, column):
-    if frame is None or not 1.70 <= frame.shape[1] / frame.shape[0] <= 1.85:
-        raise ValueError("需要一张未裁剪的 16∶9 武装配置截图")
-    h, w = frame.shape[:2]
-    masks = {}
-    for stem, x, y, width, height in [
-        ("user", 181 + (column - 1) * 614, 275, 132, 23),
-        ("header", 460, 127, 130, 33),
-    ]:
-        p = frame[
-            round(y * h / 1440) : round((y + height) * h / 1440),
-            round(x * w / 2560) : round((x + width) * w / 2560),
-        ]
-        val = cv2.resize(p, (width, height)).min(axis=2).astype(np.float32)
-        mask = np.clip((val - 115) * 1.9, 0, 255).astype(np.uint8)
-        if mask.std() < 25:
-            raise ValueError("没有找到玩家名或武装配置标题，请检查分辨率、列号和 HUD 比例")
-        masks[stem] = mask
-    for stem, mask in masks.items():
-        cv2.imencode(".png", mask)[1].tofile(str(ASSETS / (stem + ".png")))
-    print("已生成本机玩家名及标题定位样本，未复制原图。")
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--icons", type=Path, help="Reference SVG zip, not extracted")
@@ -80,6 +60,8 @@ def main():
         make_icons(a.icons)
     if a.screen:
         calibrate(cv2.imdecode(np.fromfile(a.screen, dtype=np.uint8), cv2.IMREAD_COLOR), a.column)
+        save_name(ROOT / "data", "")
+        print("已生成本机玩家名及标题定位样本，未复制原图。")
 
 
 if __name__ == "__main__":

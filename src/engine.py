@@ -145,8 +145,8 @@ class Engine(QObject):
                 if not self.keyboard:
                     self.auto_keys = checked_keys(arg if arg is not None else tuple(KEYS))
                 self.reload()
-                if self.detector.head is None or self.detector.name is None or not self.detector.count:
-                    raise ValueError("请先按 README 准备定位样本和图标。手动载入仍可使用。")
+                if not self.detector.ready:
+                    raise ValueError("请在「使用说明」的「自动识别」页设置游戏昵称或定位样本。")
                 self.last_seen = None
                 self.last_time = -100
                 self.enabled = True

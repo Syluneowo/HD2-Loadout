@@ -2,23 +2,33 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://github.com/Syluneowo/HD2-Loadout) · [Download v0.5.0 for Windows x64](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.0/HD2-Loadout-v0.5.0-windows-x64.zip)
+By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://github.com/Syluneowo/HD2-Loadout) · [Release notes](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
 
 HD2-Loadout is a Windows x64 companion for **Helldivers 2**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. Choose **Apex 5** for a Flydigi controller or **KB/M** for keyboard and mouse support (Beta).
 
-Manual selection works without screenshots. Automatic recognition in either mode requires local templates, the Simplified Chinese loadout page and the calibrated 16∶9 HUD layout. Changing the app language does not change the game language it recognizes.
-
 ## Start with the Windows ZIP
 
-1. Extract the entire ZIP to a writable folder. The package includes Python. Open `HD2-Loadout.cmd` for the normal launcher or `Loadout-Keyboard.cmd` to start directly in KB/M mode.
-2. Choose **English** or **简体中文** in the upper right. Click a card icon to pick a stratagem. Follow the instructions for your device below before enabling hotkeys or applying changes.
-3. For automatic recognition, close the app and drag the [reference icon ZIP](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/archive/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58.zip) onto `Setup-Images.cmd`. After it finishes, drag your own full loadout screenshot (PNG or JPG) onto the same script. Enter your column from 1 to 4, counting from the left. Restart the app and drop the screenshot on the paused window to preview the match.
+1. Extract **[the complete Windows x64 ZIP](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/HD2-Loadout-v0.5.1-windows-x64.zip)** to a writable folder. Open **HD2-Loadout.exe** in the extracted folder. Keep `runtime/` and `src/` beside it. Python is included. The launcher is unsigned. If Windows warns you, verify the source and [SHA-256 checksum](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Checksums-SHA256.txt). Keep system protections enabled.
+2. Choose **English** or **简体中文** at the top right. Click a card icon or **＋**. All **95 built-in stratagems** have offline Wiki icons and English and Simplified Chinese names. Search in either language or by direction sequence. Manual selection needs no screenshot or separate downloads.
+3. Select **Apex 5** or **KB/M β** and follow the device steps below. To open keyboard mode directly when the app is closed, run `Loadout-Keyboard.cmd`.
+
+For illustrated instructions, open **Help → Illustrated guide** or `Guide.html` in the ZIP. You can also [download the bilingual guide](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html) separately and open it offline.
+
+## Automatic recognition (optional)
+
+1. Pause automatic mode and disable hotkeys. Open **Help → Recognition**.
+2. In **Player name**, type your name exactly as it appears on the loadout screen, including capitalization and spaces. Click **Save name**. No screenshot or column selection is required. Keep the local `data/player.json` file private.
+3. Close Help. Choose **Start detection** for KB/M or **Start auto mode** for Apex 5. Return to the game's **Simplified Chinese, 16∶9 loadout screen**, fill all four slots and wait about three seconds. Either app language works.
+
+The app compares your name locally against the visible text in all four player columns. Missing or ambiguous matches and uncertain or incomplete rows leave the last confirmed loadout unchanged. The foreground game must pass three consistent scans and a final check. Keyboard shortcuts require separate activation.
+
+**Screenshot fallback.** Unusual fonts, unsupported scripts or symbols may prevent a match. Pause automatic mode and disable hotkeys again. In **Help → Recognition**, select your column (1–4 from the left) and click **Choose screenshot**. Use an uncropped PNG or JPG of the full loadout with the title and your name visible. This replaces name matching with a local screenshot template. Close Help and drag the same screenshot onto the paused window to check all four items. Save your name again to return to name matching.
 
 ## App updates
 
-Click **Check for updates** in the footer to open **About & updates**, check the latest stable release and visit the GitHub project. The app also checks GitHub Releases on launch and every 24 hours while running. Clear the checkbox in this dialog to disable automatic checks. Your screenshots, settings and device data stay on your PC. You choose when to download and install updates. **Library** handles Wiki updates separately.
-
-To upgrade, exit the app from the tray, back up the old folder and extract the new ZIP to a fresh folder. Before launching, copy your own `data/`, `src/assets/icons/`, `src/assets/header.png` and `src/assets/user.png` if present. Keep the new `icons.json`. Recreate any desktop shortcuts using the new launchers.
+- **Coming from v0.5.0 or earlier?** Upgrade manually once. Exit the old app, back up its folder and extract the new ZIP to a fresh location. Copy your `data/` and any personal `src/assets/header.png`, `src/assets/user.png` and `src/assets/icons/` into the matching locations. Keep the new `src/assets/wiki/` and `icons.json`. Point any desktop shortcut to the new EXE.
+- **Portable v0.5.1 and later** check GitHub Releases on startup and every 24 hours. Open **Check for updates** in the footer to check manually or turn off scheduled checks. For a newer version, pause automatic mode, disable hotkeys and wait for any controller transfer to finish. Click **Update now**.
+- The updater verifies the ZIP against the SHA-256 digest from GitHub release metadata, replaces managed files and keeps your `data/` and personal masks. It restarts with hotkeys and automatic mode off. Previous program files stay under `.hd2-update-*/previous/`. If replacement or early startup fails, the updater attempts to roll back. Keep the backup if recovery is incomplete. **Library** handles Wiki additions separately.
 
 ## Keyboard and mouse · Beta
 
@@ -54,7 +64,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\pythonw.exe src\app.py
 ```
 
-The repository includes 95 direction codes and reference names. Controller macros use 20 ms steps. To reuse names from a compatible Space Station library, import a **local** snapshot. Set the path to your own Controller folder. This optional import expects the group prefixes 轨, 鹰, 支, 防 and 任 followed by a space, a hyphen and a space. Only recognized single-play direction sequences and their labels are used.
+The repository contains the 95 direction codes and bilingual labels. For the Wiki artwork and matching templates, copy the complete `src/assets/wiki/` folder with `CREDITS.txt` from the Windows ZIP to your checkout. Keep those assets and your own calibration files out of Git. Controller macros use 20 ms steps. To reuse names from a compatible Space Station library, import a **local** snapshot. Set the path to your own Controller folder. This optional import expects the group prefixes 轨, 鹰, 支, 防 and 任 followed by a space, a hyphen and a space. Only recognized single-play direction sequences and their labels are used.
 
 ```powershell
 $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Controller'
@@ -68,7 +78,7 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 3. Click a **stratagem icon** to search by name or direction sequence. Drag the icon onto another card to swap only those two stratagems. Both buttons stay in place. Press Esc to cancel or focus an icon and press Ctrl + Left or Right to swap with a neighbor.
 4. Gold borders mark pending changes. Click **Apply to controller** to activate the bindings. A paddle temporarily replaces its original mapping while assigned. Releasing that paddle restores its previous mapping. A vacated original macro key returns to its native function.
 5. **Save preset** stores both buttons and stratagems. **My presets** loads a set for review. Older presets use M5, M6, X and Y. The selected button order is saved locally in `data/buttons.json`.
-6. For automatic switching, prepare the samples below, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
+6. For automatic switching, set up recognition as described above, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
 7. **Read controller** shows the current RAM bindings. **Restore original** restores the session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
 
 ## Wiki library updates
@@ -79,32 +89,15 @@ A **+number** shows entries awaiting review. Pause auto mode, inspect the names,
 
 The built-in 95 entries remain available offline. A failed check, incomplete page or conflicting direction code retains the last valid library. Confirmed additions and the review queue are stored separately under `data/wiki/`. After confirmation the app requests available reference icons from the Wiki and converts supported static shapes to local PNGs. A missing or unsupported icon still allows manual selection. Paste a screenshot while paused to calibrate it for automatic matching. Keep local files private and see [source credits](NOTICE.md).
 
-## Local image recognition
-
-Supply a ZIP of [the reference icon revision](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/tree/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58) and an uncropped screenshot of your own loadout. Replace the file names below as needed. Set `--column` to your player position from 1 to 4 in that screenshot.
-
-```powershell
-.\.venv\Scripts\python.exe tools\prepare_assets.py --icons icons.zip --screen loadout.png --column 1
-.\.venv\Scripts\pythonw.exe src\app.py --auto
-```
-
-The app checks the foreground game's title area and player names, then reads the four slots for the matched player. It requires three stable scans and one final check. Recognition itself never reads game memory, sends keystrokes or saves full game frames. While paused, paste or drop a screenshot for optional calibration. Uncertain or incomplete matches leave the current bindings alone.
-
 ## Personal Windows installation
 
-With [uv](https://docs.astral.sh/uv/) installed, use PowerShell to create three shortcuts in a new folder. **HD2-Loadout Keyboard** opens KB/M mode with hotkeys off. Prepare local templates first if you want automatic mode. Optionally append `-Controller $controller` to import local names.
+With [uv](https://docs.astral.sh/uv/) installed, use PowerShell to create three shortcuts in a new folder. **HD2-Loadout Keyboard** opens KB/M mode with hotkeys off. Prepare the Wiki artwork as above if you want automatic mode. Use the published portable ZIP for in-app upgrades. Optionally append `-Controller $controller` to import local names.
 
 ```powershell
 .\tools\make_portable.ps1 -Destination (Join-Path $env:LOCALAPPDATA 'HD2-Loadout')
 ```
 
 The installer checks the [official CPython 3.14.11 embedded archive](https://www.python.org/downloads/release/python-31411/) and its interpreter signatures. Your shortcuts launch the Python source with that runtime. The Python Software Foundation signature covers the interpreter only. Keep Windows security features enabled.
-
-### Upgrading from the old EXE
-
-1. Exit the previous app, including its tray icon. Keep a backup of the old installation. Copy your own `data` folder into the new installation before its first launch to retain presets, calibration and controller backups. Prepare the recognition templates separately as described above.
-2. Open **HD2-Loadout** in the new folder for manual mode. The language selector in the top right identifies the new interface. **HD2-Loadout Auto** starts automatic mode when the app is closed. If already running, use **Start auto mode** in the open window.
-3. Replace old desktop shortcuts with copies of the new shortcuts. If Windows shows a warning naming `HD2-Loadout.exe`, cancel it and check the shortcut's **Target** in Properties. An older shortcut can still point to a backup. The new target is `runtime\pythonw.exe` with `src\app.py` as the script.
 
 ## Testing and privacy
 
@@ -115,4 +108,4 @@ The installer checks the [official CPython 3.14.11 embedded archive](https://www
 
 Tests use synthetic profiles and a simulated controller. On one Apex 5 with the Space Station desktop app closed, moving the four macros to M1–M4 was verified by reading back RAM. Restoring the original profile matched all 840 bytes. The background service stayed running. In-game playback was not tested.
 
-Keep `data/`, generated icons, player masks and personal builds private. They can contain device-specific backups, player information and third-party assets. See [maintenance notes](CONTRIBUTING.md) and [third-party references](NOTICE.md). This is an independent project with no affiliation to the game or hardware vendors. Check the applicable game and device rules before use.
+Keep `data/`, player masks, `.hd2-update-*/` backups and personal builds private. They can contain device-specific backups, player information and third-party assets. See [maintenance notes](CONTRIBUTING.md) and [third-party references](NOTICE.md). This is an independent project with no affiliation to the game or hardware vendors. The code is MIT licensed. [Helldivers Wiki contributors](https://helldivers.wiki.gg/wiki/Stratagems) retain separate terms for the artwork. See [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) where applicable and the ZIP’s `src/assets/wiki/CREDITS.txt` for individual credits. Check the applicable game and device rules before use.

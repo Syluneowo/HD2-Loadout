@@ -117,6 +117,9 @@ class Updates(QObject):
     def begin(self, selected):
         if self.busy or self.win.quitting:
             return
+        software = getattr(self.win, "software", None)
+        if software and software.dialog and software.dialog.installing:
+            return
         if not selected and time.monotonic() < self.next_allowed:
             self.state = "limit"
             self.refresh()

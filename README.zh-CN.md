@@ -2,23 +2,33 @@
 
 [English](README.md) · **简体中文** · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
 
-作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [下载 v0.5.0 Windows x64 版](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.0/HD2-Loadout-v0.5.0-windows-x64.zip)
+作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [v0.5.1 发行说明](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
 
 《绝地潜兵 2》Windows x64 本地工具。可以手动选择四个战略配备，也可以自动识别中文武装配置页面里自己的四格。使用飞智八爪鱼 5 时选「手柄」，使用键盘和鼠标时选「键鼠」（Beta）。
 
-手动选择无需截图。两种模式的自动识别都需要本地图标和玩家定位样本，适配当前校准的简体中文、16∶9 武装配置页面。切换助手语言不会改变识别目标。
+## 首次使用
 
-## 使用 Windows 压缩包
+1. [下载完整的 Windows x64 压缩包](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/HD2-Loadout-v0.5.1-windows-x64.zip)，全部解压到可写文件夹。双击 **HD2-Loadout.exe**，保留同目录的 `runtime/` 和 `src/`。无需另装 Python。启动器尚未签名，如遇 Windows 警告，请核实下载来源和 [SHA-256 校验值](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Checksums-SHA256.txt)，保持系统防护开启。
+2. 右上角选择「简体中文」或「English」。点击卡片图标或 **＋** 选配备。**内置 95 项均支持离线显示 Wiki 图标和中英文名称**，可直接搜中文、英文或方向序列。手选无需截图或额外下载。
+3. 在顶部选择「手柄」或「键鼠 β」，按下方对应说明操作。助手未运行时，也可以用 `Loadout-Keyboard.cmd` 直接进入键鼠模式。
 
-1. 把整个 ZIP 解压到有写入权限的文件夹，无需另装 Python。双击 `HD2-Loadout.cmd` 正常启动，或双击 `Loadout-Keyboard.cmd` 直接进入键鼠模式。
-2. 在右上角切换中英文。点击卡片图标选择配备。启用快捷键或载入手柄前，请按下方对应的设备说明完成设置。
-3. 若需要自动识别，先退出助手，把[参考图标 ZIP](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/archive/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58.zip) 拖到 `Setup-Images.cmd` 上。完成后，把自己的武装配置完整截图（PNG 或 JPG）拖到同一个脚本上，从左到右输入自己所在的列号 1～4。重启助手，在暂停状态把截图拖到窗口里预览识别结果。
+进入「使用说明 → 图文教程」或打开包内的 `Guide.html` 查看操作示例。也可以[单独下载双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html)，用浏览器离线阅读。
+
+## 自动识别（可选）
+
+1. 暂停自动模式并关闭快捷键，打开**「使用说明 → 自动识别」**。
+2. 在**「游戏昵称」**输入出战页实际显示的名字，保留大小写和空格，点击**「保存昵称」**。无需截图或选择列号。昵称保存在本机 `data/player.json`，请勿分享。
+3. 关闭说明窗口。键鼠模式点「开始自动识别」，手柄模式点「开始自动切换」。回到游戏的**简体中文、16∶9「武装配置」页**，选满四格并停留约 3 秒。助手界面可用中英文。
+
+助手在本机比对四列可见的玩家昵称。未找到唯一匹配、配备未选满或图标不确定时，保留上次确认的配备。仅识别前台游戏，连续三次结果一致后再复核一次。键鼠快捷键需单独启用。
+
+**备用方式为截图定位。** 特殊字体、暂不支持的文字或符号可能影响昵称匹配。再次暂停自动模式、关闭快捷键，在「使用说明 → 自动识别」从左到右选择自己所在的第 1～4 列，点「选择截图」并选取保留标题和玩家名的未裁剪全屏 PNG 或 JPG。保存后将改用本机截图模板，替代昵称匹配。关闭说明窗口，在暂停状态下把同一张截图拖到主窗口核对四格。再次保存昵称即可切回昵称匹配。
 
 ## 程序更新
 
-点击窗口底部的「检查更新」，进入「关于与更新」查看最新正式版或访问 GitHub 项目。助手在启动时和运行期间每 24 小时通过 GitHub Releases API 检查一次，取消窗口内的勾选即可关闭自动检查。截图、设置和设备数据留在本机。新版由你自行下载和安装。「配备库」单独检查 Wiki 更新。
-
-升级前先从托盘退出助手，备份旧目录，将新版 ZIP 解压到新目录。首次启动前，把旧版中已有的 `data/`、`src/assets/icons/`、`src/assets/header.png` 和 `src/assets/user.png` 复制到新版对应位置，保留新版 `icons.json`。如果使用桌面快捷方式，请用新版启动脚本重新创建。
+- **从 v0.5.0 或更早版本升级**需要手动下载一次。退出旧版并备份原目录，把新版 ZIP 解压到新目录。将旧版 `data/` 和已有的 `src/assets/header.png`、`src/assets/user.png`、`src/assets/icons/` 复制到对应位置，保留新版 `src/assets/wiki/` 和 `icons.json`。桌面快捷方式请指向新版 EXE。
+- **从 v0.5.1 起的 Windows 便携版**默认启动时及运行期间每 24 小时检查一次 GitHub 发行版。点窗口底部的「检查更新」可手动检查或关闭定期检查。发现新版时，先暂停自动模式、关闭快捷键，等待手柄传输完成，再点**「下载并更新」**。
+- 助手会按 GitHub 发行元数据中的 SHA-256 校验压缩包，替换程序文件并保留 `data/` 和个人定位样本。自动重启后快捷键和自动模式均关闭。原程序文件备份在 `.hd2-update-*/previous/`。替换或启动初期失败时会尝试回退，若恢复不完整请保留备份。「配备库」单独处理 Wiki 更新。
 
 ## 键鼠模式 · Beta
 
@@ -54,7 +64,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\pythonw.exe src\app.py
 ```
 
-源码包含 95 个配备的方向序列和英文参考名。手柄宏动作间隔为 20 ms。若要保留自己在飞智里改过的中文名，可按需导入本地清单。请把目录换成自己的 Controller 路径。导入器识别「轨 - 」「鹰 - 」「支 - 」「防 - 」「任 - 」前缀，只处理已知的单次方向宏。
+源码提供 95 项方向序列和中英文名称。需要 Wiki 图标与识别模板时，从 Windows 发行包复制完整的 `src/assets/wiki/` 文件夹到源码相同位置，并保留 `CREDITS.txt`。请勿将图标或个人定位样本提交到 Git。手柄宏动作间隔为 20 ms。若要保留自己在飞智里改过的中文名，可按需导入本地清单。请把目录换成自己的 Controller 路径。导入器识别「轨 - 」「鹰 - 」「支 - 」「防 - 」「任 - 」前缀，只处理已知的单次方向宏。
 
 ```powershell
 $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Controller'
@@ -68,7 +78,7 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 3. 点**配备图标**打开选择列表，支持按中英文名称或方向序列搜索。拖动图标到另一格，只交换这两格的配备，键位不动。按 Esc 或拖到卡片外松手可取消。用键盘聚焦图标后，按 Ctrl + 左右方向键可与相邻配备交换。
 4. 金色边框表示待载入。点击「载入手柄」生效。背键被选中时临时替代原映射，换走并载入后会还原。原先用于宏的按键空出后恢复本键功能。
 5. 「保存方案」会同时保存键位和配备。在「我的方案」选择后再载入。旧方案默认沿用 M5、M6、X、Y。所选键位顺序保存在本机 `data/buttons.json`。
-6. 自动模式需要先准备下方的图标和定位样本。点击「开始自动切换」，回到前台游戏选满四格，等同步提示。识别结果从左到右依次分配给当前选择的四个键。手动编辑会暂停自动切换。
+6. 请先按上方「自动识别」说明保存昵称。点击「开始自动切换」，回到前台游戏选满四格，等同步提示。识别结果从左到右依次分配给当前选择的四个键。手动编辑会暂停自动切换。
 7. 「读取手柄」查看当前工作内存。「恢复原配置」会先核对现状，再恢复本工具留存的原始绑定。退出程序保留本次临时设置，重启手柄会重新载入上一次在空间站保存的配置。
 
 ## 配备库更新
@@ -79,32 +89,15 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 
 95 项内置配备可离线使用。断网、页面不完整或方向冲突时沿用上次有效数据。待确认清单和已加入的配备分开保存在 `data/wiki/`。确认后助手按需从 Wiki 获取图标，只将支持的静态路径渲染为本地 PNG。缺图时仍可手动选择，暂停后粘贴截图校准即可添加识别样本。来源及许可见[第三方资料](NOTICE.md)。
 
-## 本地识别
-
-自行取得[参考图标的对应版本](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/tree/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58) ZIP，并准备一张完整的中文武装配置截图。把下方文件名改成实际文件名，按截图中自己的位置指定 1 至 4 列。
-
-```powershell
-.\.venv\Scripts\python.exe tools\prepare_assets.py --icons icons.zip --screen loadout.png --column 1
-.\.venv\Scripts\pythonw.exe src\app.py --auto
-```
-
-程序仅在游戏处于前台时读取标题区域、玩家名和定位到的配备栏。连续三次结果一致，更新前再核对一次。空槽、重名、图标不确定时保留旧配置。识别过程不会访问游戏内存、发送按键或保存整个游戏画面。暂停后可粘贴或拖入截图做图标校准。
-
 ## 本机独立安装
 
-安装 [uv](https://docs.astral.sh/uv/) 后，用 PowerShell 在新目录生成三个启动快捷方式。「HD2-Loadout Keyboard」直接进入键鼠模式，快捷键默认关闭。要用自动模式时先准备图标和定位样本。可以追加 `-Controller $controller` 导入个人名称。
+安装 [uv](https://docs.astral.sh/uv/) 后，用 PowerShell 在新目录生成三个启动快捷方式。「HD2-Loadout Keyboard」直接进入键鼠模式，快捷键默认关闭。要用自动模式时先按上文准备 Wiki 图标。需要程序内升级时请使用已发布的 Windows 便携包。可以追加 `-Controller $controller` 导入个人名称。
 
 ```powershell
 .\tools\make_portable.ps1 -Destination (Join-Path $env:LOCALAPPDATA 'HD2-Loadout')
 ```
 
 安装器核验 [CPython 3.14.11 官方嵌入包](https://www.python.org/downloads/release/python-31411/) 和解释器签名，快捷方式用该运行环境启动项目源码。Python Software Foundation 的签名只覆盖解释器。请保持 Windows 安全防护开启。
-
-### 从旧版 EXE 升级
-
-1. 退出旧版助手，确认托盘里的旧窗口也已关闭。先备份旧目录，再把自己的 `data` 目录复制到尚未启动的新版目录中，保留方案、校准样本和手柄恢复记录。自动识别还需按上文准备定位样本和图标。
-2. 从新目录打开「HD2-Loadout」进入手动模式，右上角可以切换语言。助手未运行时可以用「HD2-Loadout Auto」直接启动自动模式。助手已运行时，请在窗口内点「开始自动切换」。
-3. 用新目录里的快捷方式替换桌面上的旧入口。若 Windows 提示的应用名为 `HD2-Loadout.exe`，请取消并检查快捷方式属性里的「目标」。旧入口可能仍然指向备份。新入口的目标是 `runtime\pythonw.exe`，启动参数中包含 `src\app.py`。
 
 ## 测试与隐私
 
@@ -115,4 +108,4 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 
 自动测试使用合成数据和模拟设备。已在空间站桌面程序退出、后台系统服务运行的情况下，将四个宏临时移到 M1～M4 并回读确认。恢复后与原配置的 840 字节完全一致，未验证游戏内按键播放。
 
-请勿公开 data 目录、图标、玩家名样本或个人构建目录。其中可能包含设备备份、玩家信息及第三方素材。[维护说明](CONTRIBUTING.md)和[第三方来源](NOTICE.md)提供更多细节。本项目由个人独立开发，使用前请自行了解游戏和设备的相关规则。
+请勿公开 `data/`、玩家名样本、`.hd2-update-*/` 备份或个人构建目录。其中可能包含设备备份、玩家信息及第三方素材。[维护说明](CONTRIBUTING.md)和[第三方来源](NOTICE.md)提供更多细节。代码使用 MIT 许可。[Helldivers Wiki 贡献者](https://helldivers.wiki.gg/wiki/Stratagems)提供的图标单独署名，适用时遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，详见包内 `src/assets/wiki/CREDITS.txt`。本项目由个人独立开发，使用前请自行了解游戏和设备的相关规则。

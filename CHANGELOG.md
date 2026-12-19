@@ -1,5 +1,12 @@
 # 更新记录
 
+## [0.5.1](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
+
+- Windows 便携包新增 `HD2-Loadout.exe` 和[双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html)。请完整解压后启动，保留 `runtime/` 和 `src/`。启动器尚未签名。
+- 补齐 95 项内置配备的中文名称，支持双语搜索并保留已有自定义名称。发行包内置 Wiki 图标，离线显示和识别共用，署名见包内 `src/assets/wiki/CREDITS.txt`。
+- 暂停自动模式并关闭快捷键，在「使用说明 → 自动识别」输入「游戏昵称」并点「保存昵称」。助手在本机比对简体中文 16∶9 出战页的四列昵称，无需截图或指定列号。未找到唯一匹配时保留原配备。若特殊字体或符号影响识别，可选列并导入截图，改用本地模板定位。
+- 从 v0.5.1 起支持便携版程序内升级。暂停自动模式、关闭快捷键后，点「检查更新 → 下载并更新」。校验通过后替换程序、保留个人数据并重启。替换或启动初期失败时尝试回退。v0.5.0 用户需先手动下载一次新版 ZIP。
+
 ## [0.5.0](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.0)
 
 - 窗口底部新增「检查更新」，可查看程序版本、作者 **Syluneowo** 和 [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout)。助手在启动时和运行期间每 24 小时检查一次正式版，由用户自行下载和安装。程序更新和 Wiki 配备库更新相互独立。

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+import reference
 from macrolib import ASSETS, selectable
 
 cv2.setNumThreads(2)
@@ -101,10 +102,20 @@ class Scan:
 class Recognizer:
     def __init__(self, lib, learned=None):
         self.lib = lib
-        self.name = load_image(ASSETS / "user.png", 0) if (ASSETS / "user.png").is_file() else None
-        self.head = load_image(ASSETS / "header.png", 0) if (ASSETS / "header.png").is_file() else None
+        name = reference.nickname(learned.parent) if learned else ""
+        self.player = self.name = self.head = None
+        if name:
+            from player_match import PlayerMatch
+
+            self.player = PlayerMatch(name)
+        elif name == "":
+            self.name = load_image(ASSETS / "user.png", 0) if (ASSETS / "user.png").is_file() else None
+            self.head = (
+                load_image(ASSETS / "header.png", 0) if (ASSETS / "header.png").is_file() else None
+            )
         self.templates = [[] for _ in range(3)]
-        paths = sorted((ASSETS / "icons").glob("*.png"))
+        paths = sorted((ASSETS / "wiki").glob("*.png"))
+        paths += sorted((ASSETS / "icons").glob("*.png"))
         if learned:
             paths += [
                 learned.parent / "wiki" / "icons" / (seq + ".png")
@@ -166,9 +177,13 @@ class Recognizer:
 
         return self.scan_roi(roi)
 
-    def scan_roi(self, roi):
-        if self.name is None or self.head is None or not self.count:
-            return Scan("自动识别需先准备本地图标和定位样本")
+    @property
+    def ready(self):
+        if self.player:
+            return bool(self.count and self.player.header and self.player.templates)
+        return bool(self.count and self.name is not None and self.head is not None)
+
+    def by_sample(self, roi):
         head = roi(394, 93, 666, 202)
         v, tx, ty = find_text(head, self.head)
         if v < 0.61:
@@ -184,8 +199,22 @@ class Recognizer:
         s, i, x, y = candidates[0]
         if s < 0.62 or s - candidates[1][0] < 0.10:
             return Scan("未定位到你的玩家名")
-        dx = x - 181
-        dy = y - 275
+        return i, x - 181, y - 275
+
+    def scan_roi(self, roi):
+        if not self.ready:
+            return Scan("请先设置游戏昵称或定位样本")
+        if self.player:
+            location = self.player.locate(roi)
+            if location is None:
+                return Scan(
+                    "未定位到你的玩家名" if self.player.on_loadout(roi) else "等待「武装配置」页面"
+                )
+        else:
+            location = self.by_sample(roi)
+            if isinstance(location, Scan):
+                return location
+        i, dx, dy = location
         # The client can be a couple pixels smaller than an uploaded screenshot.
         row = roi(dx + 79, 1123 + dy, dx + 513, 1217 + dy)
         patches = tuple(row[:, cx - 126 : cx - 32].copy() for cx in CENTERS)

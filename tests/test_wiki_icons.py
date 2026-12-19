@@ -10,6 +10,9 @@ import numpy as np
 from PySide6.QtCore import QCoreApplication
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from build_wiki_icons import render  # noqa: E402
+
 from vision import features  # noqa: E402
 from wiki_icons import render_icon  # noqa: E402
 
@@ -22,6 +25,32 @@ SHAPE = b'<path style="fill:#55b9d2" d="M48 58h160v120H48z"/>'
 
 
 class WikiIconsTest(unittest.TestCase):
+    def test_export_variants_are_build_only(self):
+        svg = document(
+            b'<desc>Traced by Example</desc><g transform="translate(-276 -306)">'
+            b'<g clip-path="url(#a)"><path style="fill:#190301" transform="translate(0 306)" '
+            b'd="M276 0h256v256H276z"/><path style="fill:#dc6455" d="M30 40q80 -10 160 0v130H30z" '
+            b'transform="matrix(1 0 0 1 276 306)"/>'
+            b'<circle cx="376" cy="396" r="20" style="fill:#ffe" transform="translate(0)"/></g></g>'
+        )
+        with self.assertRaises(ValueError):
+            render_icon(svg, "鹰")
+        png, credit = render(svg, "鹰")
+        self.assertEqual(credit, "Traced by Example")
+        image = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+        self.assertEqual(image[0, 0].tolist(), [41, 41, 41])
+        self.assertEqual(image[65, 74].tolist(), [238, 255, 255])
+        self.assertEqual(image[79, 104].tolist(), [85, 100, 220])
+        for bad in (
+            b"<!DOCTYPE svg>" + svg,
+            svg.replace(b"matrix(1", b"matrix(999"),
+            svg.replace(b"#dc6455", b"url(http://example.org/)"),
+            svg.replace(b"<circle ", b"<use "),
+            svg.replace(b"Traced by Example", b"unknown"),
+        ):
+            with self.assertRaises(ValueError):
+                render(bad, "鹰")
+
     def test_offscreen_in_worker(self):
         original = QCoreApplication.instance()
         svg = document(

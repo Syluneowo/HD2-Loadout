@@ -65,4 +65,5 @@ foreach ($kind in @('HD2-Loadout','HD2-Loadout Auto','HD2-Loadout Keyboard')) {
     $shortcut.IconLocation = $shortcutIcon + ',0'
     $shortcut.Save()
 }
+& (Join-Path $PSScriptRoot 'build_launcher.ps1') -Destination $target
 Write-Output "Local installation ready in $target"

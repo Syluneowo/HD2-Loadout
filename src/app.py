@@ -42,12 +42,14 @@ from PySide6.QtWidgets import (
 import km_settings
 import lang
 import project
+import reference
 from engine import Engine
 from km_panel import Keyboard, load_mode, recommended, review, t
 from lang import text as tr
 from macrolib import ASSETS, BUTTONS, DATA, KEYS, selectable
 from presets import Loadout, Presets, complete, load_keys, place, save_json, save_keys, swap
 from release_ui import SoftwareUpdates
+from tutorial import Guide
 from vision import Scan, features
 from wiki_ui import Updates
 
@@ -217,7 +219,9 @@ def preview(patch, size=68):
 
 
 def thumb(seq, sz=78):
-    pm = QPixmap(str(ASSETS / "icons" / (seq + ".png")))
+    pm = QPixmap(str(ASSETS / "wiki" / (seq + ".png")))
+    if pm.isNull():
+        pm = QPixmap(str(ASSETS / "icons" / (seq + ".png")))
     if pm.isNull():
         pm = QPixmap(str(APPDIR / "learned" / (seq + "-user.png")))
     if pm.isNull():
@@ -481,15 +485,19 @@ class Picker(QDialog):
         for seq, m in self.lib.items():
             if not selectable(m) or self.category and m.name[0] != self.category:
                 continue
-            if (
-                term
-                and term
-                not in (
-                    m.name + " " + lang.english_title(m) + " " + seq + " " + m.arrows.replace(" ", "")
-                ).lower()
-            ):
+            if term and term not in lang.searchable(m).lower():
                 continue
-            item = QListWidgetItem(QIcon(thumb(seq, 55)), lang.title(m))
+            art = thumb(seq, 55)
+            icon = QIcon(art)
+            icon.addPixmap(art, QIcon.Mode.Selected)
+            title = lang.title(m)
+            if not lang.English:
+                title = title.replace("MM高爆弹火力网", "MM\n高爆弹火力网")
+            item = QListWidgetItem(icon, title)
+            if not lang.English and len(title) > 9 and "\n" not in title:
+                font = self.grid.font()
+                font.setPixelSize(12)
+                item.setFont(font)
             item.setData(Qt.ItemDataRole.UserRole, seq)
             item.setSizeHint(QSize(148, 104))
             item.setTextAlignment(ALIGN.AlignCenter)
@@ -848,6 +856,7 @@ class Window(QWidget):
     def on_ready(self, library, count):
         self.lib = library
         self.count = count
+        total = sum(selectable(macro) for macro in library.values())
         if self.keyboard:
             if library and (not self.initialized or self.request == "mode"):
                 self.source_id = "键鼠配备"
@@ -859,8 +868,8 @@ class Window(QWidget):
             hold = km_settings.title(self.km.config.hold)
             self.stats.setText(
                 t(
-                    f"按住 {hold} + 槽位键   /   {count} 个图标",
-                    f"Hold {hold} + slot key   /   {count} icons",
+                    f"按住 {hold} + 槽位键   /   {total} 项配备",
+                    f"Hold {hold} + slot key   /   {total} stratagems",
                 )
             )
             if self.request == "refresh":
@@ -869,9 +878,9 @@ class Window(QWidget):
         if self.request == "refresh":
             self.draw_cards()
         self.stats.setText(
-            f"Flydigi Apex 5   /   Slot 2 HD2   /   {count} icons"
+            f"Apex 5   /   Slot 2 HD2   /   {total} stratagems"
             if lang.English
-            else f"飞智八爪鱼 5   /   第 2 档 HD2   /   {count} 个配备图标"
+            else f"飞智八爪鱼 5   /   第 2 档 HD2   /   {total} 项配备"
         )
 
     @property
@@ -1242,6 +1251,17 @@ class Window(QWidget):
 
     def toggle(self):
         if not self.enabled:
+            name = reference.nickname(APPDIR)
+            if (
+                not self.count
+                or name is None
+                or (
+                    not name
+                    and not all((ASSETS / f"{stem}.png").is_file() for stem in ("header", "user"))
+                )
+            ):
+                self.help(recognition=True)
+                return
             self.preview_result = None
             if self.keyboard and self.source_id == "截图预览":
                 self.display(self.km.seqs, "键鼠配备")
@@ -1338,37 +1358,12 @@ class Window(QWidget):
         f.mkdir(parents=True, exist_ok=True)
         os.startfile(f)
 
-    def help(self):
-        if self.keyboard:
-            QMessageBox.information(
-                self,
-                tr("使用说明"),
-                t(
-                    "1. 先在「键鼠设置」选择预设，核对游戏中的呼叫键、按住方式和四个方向。建议将方向与移动键分开。\n\n"
-                    "2. 点图标选配备，或开始自动识别。点键名可重新录入。方案共用四格顺序，键鼠设置单独保存。\n\n"
-                    "3. 点「启用快捷键」并检查冲突。仅在游戏前台按住呼叫键再按槽位键，助手输入一次方向。投掷由你操作。\n\n"
-                    "4. 松开呼叫键或切窗中止当前输入。紧急暂停键关闭快捷键。游戏聊天和菜单仍属于前台，请先暂停。",
-                    "1. Open Key settings. Match your in-game menu key, Hold behavior and directions. Separate movement and directions if possible.\n\n"
-                    "2. Pick four items or start detection. Click a key to rebind it. Presets share slot order and keyboard bindings are saved separately.\n\n"
-                    "3. Enable hotkeys and review conflicts. In the foreground game, hold the menu key and tap a slot to enter directions once. You throw the beacon.\n\n"
-                    "4. Release the menu key or switch away to cancel. Use the emergency key to disable hotkeys before chat or menus.",
-                ),
-            )
-            return
-        message = (
-            "1. Connect one Apex 5 and select slot 2 (HD2). Space Station can stay closed.\n\n"
-            "2. Click a button label to choose M1–M6, X or Y. Selecting an assigned button swaps the two labels. Click an icon to choose a stratagem. Drag it onto a slot to swap just the two stratagems. Esc cancels a drag.\n\n"
-            "3. Apply to controller activates the four mappings. Presets include buttons and stratagems. Auto mode uses your selected buttons on the Chinese loadout screen. Editing pauses auto mode.\n\n"
-            "4. Restore original undoes temporary changes. Restarting the controller reloads its saved profile. Do not change slots while writing.\n\n"
-            "5. Library checks the Wiki on launch and every 24 hours. Select new items and choose Add selected. Paste or drop a screenshot while paused to calibrate."
-            if lang.English
-            else "1. 连接八爪鱼 5，切到第 2 档 HD2。飞智空间站可以保持关闭。\n\n"
-            "2. 点左上角选 M1～M6、X 或 Y。选已占用的按键会交换两个键位。点图标选配备，拖到另一格只交换两件配备。按 Esc 取消拖动。\n\n"
-            "3. 点「载入手柄」生效。「保存方案」同时保存键位与配备。自动模式按设定键位匹配中文武装配置页的四格，手动编辑会暂停自动切换。\n\n"
-            "4. 用「恢复原配置」撤销本次改动，也可重启手柄回到上次保存的配置。同步时请勿换档。\n\n"
-            "5.「配备库」在启动时和运行中每 24 小时检查 Wiki。勾选新配备后点「确认加入所选」。暂停后可粘贴或拖入截图校准图标。"
-        )
-        QMessageBox.information(self, tr("使用说明"), message)
+    def help(self, checked=False, *, recognition=False):
+        dialog = Guide(self, recognition)
+        dialog.exec()
+        if dialog.changed and not (self.pending or self.enabled or self.transferring or self.quitting):
+            self.send("refresh")
+        dialog.deleteLater()
 
     def bring(self):
         self.showNormal()
@@ -1396,6 +1391,9 @@ class Window(QWidget):
 
     def finish(self):
         if self.quitting:
+            return
+        if self.software.dialog and self.software.dialog.installing:
+            self.software.dialog.reject()
             return
         self.quitting = True
         self.km.stop()

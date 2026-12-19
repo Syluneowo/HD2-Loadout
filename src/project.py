@@ -1,4 +1,4 @@
-"""Public project metadata and a read-only check for tagged Windows releases."""
+"""Public project metadata and stable Windows release discovery."""
 
 import json
 import re
@@ -9,7 +9,7 @@ REPO = f"{AUTHOR}/HD2-Loadout"
 PROJECT = f"https://github.com/{REPO}"
 RELEASES = f"{PROJECT}/releases"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 TAG = f"v{VERSION}"
 AGENT = f"HD2-Loadout/{VERSION} (+{PROJECT}/issues)"
 LIMIT = 512 * 1024
@@ -51,10 +51,14 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def latest():
+def metadata():
     request = Request(API, headers={"Accept": "application/vnd.github+json", "User-Agent": AGENT})
     with build_opener(_NoRedirect()).open(request, timeout=8) as response:
-        return parse_release(response.read(LIMIT + 1))
+        return response.read(LIMIT + 1)
+
+
+def latest():
+    return parse_release(metadata())
 
 
 def release_page(tag):
