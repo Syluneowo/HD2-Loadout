@@ -60,7 +60,9 @@ ZH = {
 <li>在飞智空间站将板载<b>第 2 档</b>命名为 <code>HD2</code>。预先为 M5、M6、X、Y 和 A 各设置一个只播放一次的方向宏，按键间隔 20 ms。<b>A 必须是增援</b>。选中这一档后可退出空间站。</li>
 <li>在助手选择<b>手柄</b>，点<b>读取手柄</b>。确认四格配备，按需点键名从 M1～M6、X、Y 中选择四个键。用背键时会暂时替代其原有映射。</li>
 <li>点<b>载入手柄</b>，等回读完成。传输时请勿换档、断开设备或同时编辑空间站。助手仅修改手柄工作内存。</li>
+<li>在游戏中按住呼叫键，等菜单出现后再轻按配备键。若呼叫键本身已设为宏，先把其他空闲键映射为呼叫键。</li>
 </ol>
+<aside>回读只能确认存储内容。为保证播放位置不变，宏空间不足时助手会取消整次载入。可先备份原档，再在空间站为四个配备键各保存一个含 9 个方向的单次宏，保留 A 增援，重新读取 HD2 后再载入。</aside>
 <table><caption>默认手柄布局</caption><tr><th>第 1 格</th><th>第 2 格</th><th>第 3 格</th><th>第 4 格</th><th>增援</th></tr>
 <tr><td>M5</td><td>M6</td><td>X</td><td>Y</td><td>A</td></tr></table>
 <p>退出助手后，临时设置会继续生效。需要撤销时，点<b>恢复原配置</b>，或重启手柄以重新载入已保存的板载配置。</p>
@@ -136,7 +138,9 @@ EN = {
 <li>In Flydigi Space Station, name onboard <b>slot 2</b> exactly <code>HD2</code>. Prepare single-play direction macros on M5, M6, X, Y and A using 20 ms intervals. <b>A must call Reinforce.</b> Keep slot 2 selected. You can close Space Station.</li>
 <li>Select <b>Apex 5</b> and click <b>Read controller</b>. Review your four stratagems. Click the key labels to choose four buttons from M1–M6, X and Y. Assigning a paddle temporarily replaces its current mapping.</li>
 <li>Click <b>Apply to controller</b> and wait for readback. Avoid switching slots, disconnecting or editing the profile in Space Station during transfer. Changes stay in controller RAM.</li>
+<li>Hold the menu button until the stratagem menu opens, then tap the loadout button. If a macro uses the menu button, assign its original action to another free button.</li>
 </ol>
+<aside>Readback only checks stored data. To keep the playback addresses intact, the app cancels the whole transfer if a macro cannot fit. Back up your profile, then save four single-play macros of nine directions each in Space Station. Keep A on Reinforce. Read HD2 again before applying.</aside>
 <table><caption>Default controller layout</caption><tr><th>Slot 1</th><th>Slot 2</th><th>Slot 3</th><th>Slot 4</th><th>Reinforce</th></tr>
 <tr><td>M5</td><td>M6</td><td>X</td><td>Y</td><td>A</td></tr></table>
 <p>Closing the app leaves temporary changes active. Use <b>Restore original</b> to undo them, or restart the controller to reload the saved profile.</p>

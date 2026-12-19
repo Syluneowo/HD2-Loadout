@@ -94,7 +94,7 @@ class Engine(QObject):
             require(other.read() == expected, "重新连接后配置有变化，请检查其他改键程序")
         self.verified = {k: v for k, v in show(expected).items() if k != 4}
         self.connected.emit("八爪鱼 5 已连接")
-        logging.info("verified HD2 profile over a new connection")
+        logging.info("HD2 profile bytes verified after reconnect")
 
     def load_manual(self, seqs, keys=tuple(KEYS)):
         self.say("正在载入四键配备", "正在核对 HD2 档位，请不要切换手柄配置。")
@@ -103,13 +103,21 @@ class Engine(QObject):
         self.verify(token)
         self.display.emit(self.verified, "手柄当前配置")
         self.say(
-            "已载入手柄" if changed else "已重新激活当前配备", "已重新连接并回读核对，A 键保留增援。"
+            "手柄配置已回读" if changed else "手柄配置未变化",
+            "A 键保留增援。游戏中先按住呼叫键，等菜单出现后再按配备键。",
         )
 
     def profile(self):
         try:
             with Pad() as pad:
                 data = pad.read()
+                saved = self.session.get(pad)
+            if saved and data == saved[1] and saved[0][231:236] != data[231:236]:
+                self.verified = None
+                self.connected.emit("八爪鱼 5 已连接")
+                self.display.emit({}, "手柄当前配置")
+                self.say("旧版宏位置已改变", "部分按键可能失效。请先点「恢复原配置」，再重新载入。")
+                return
             self.connected.emit("八爪鱼 5 已连接")
             self.verified = {k: v for k, v in show(data).items() if k != 4}
             self.display.emit(self.verified, "手柄当前配置")
@@ -243,7 +251,7 @@ class Engine(QObject):
                 self.say("已匹配四格配备", "识别只更新四格，快捷键状态请看右上角。")
                 return
             if self.last_seen == result.seqs and now - self.last_time < 15:
-                self.say("当前配备已同步", "相同配备不会重复写入。")
+                self.say("手柄配置已回读", "相同配备不会重复写入。")
                 return
             if now - self.last_time < 2.5 or not game() or not self.can_apply:
                 return
@@ -263,7 +271,7 @@ class Engine(QObject):
             self.last_seen = result.seqs
             self.connected.emit("八爪鱼 5 已连接")
             self.display.emit(result, "手柄已回读")
-            self.say("当前配备已同步", "已重新连接并回读核对，A 键仍为增援。")
+            self.say("手柄配置已回读", "A 键保留增援。游戏中先按住呼叫键，等菜单出现后再按配备键。")
             if changed:
                 self.notice.emit(result.seqs)
         except Exception as e:

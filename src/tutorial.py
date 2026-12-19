@@ -77,29 +77,29 @@ def steps(index):
             (
                 t("准备八爪鱼 5", "Prepare the Apex 5"),
                 t(
-                    "用 2.4 GHz 接收器连接。先备份手柄配置，在飞智空间站把第 2 档命名为 HD2。",
-                    "Connect with the 2.4 GHz receiver. Back up your controller and name onboard slot 2 HD2 in Space Station.",
-                ),
-            ),
-            (
-                t("准备五个宏键", "Set up five macro buttons"),
-                t(
-                    "给 M5、M6、X、Y、A 设置单次方向宏，A 固定增援。选中第 2 档，再点「读取手柄」。",
-                    "Assign single-play direction macros to M5, M6, X, Y and A. Keep A on Reinforce. Select slot 2, then click Read controller.",
+                    "用 2.4 GHz 接收器连接。在飞智空间站备份配置，将第 2 档命名为 HD2。给 M5、M6、X、Y、A 设置单次方向宏，A 固定增援。",
+                    "Connect via 2.4 GHz. In Space Station, back up your profile and name slot 2 HD2. Set single-play direction macros on M5, M6, X, Y and A. Keep A on Reinforce.",
                 ),
             ),
             (
                 t("选择并载入", "Select and apply"),
                 t(
-                    "点键名分配 M1～M6、X 或 Y。点图标选配备、拖动交换，确认后点「载入手柄」。传输时请勿换档。",
-                    "Click key labels to assign M1–M6, X or Y. Pick and drag items, then apply to the controller. Keep the profile selected during writes.",
+                    "选中第 2 档，点「读取手柄」。点键名换键，点图标选配备，再点「载入手柄」。只改工作内存，可点「恢复原配置」撤销。",
+                    "Select slot 2 and click Read controller. Click labels and icons to pick bindings, then Apply to controller. Changes stay in RAM. Restore original undoes them.",
                 ),
             ),
             (
-                t("恢复原配置", "Restore the profile"),
+                t("先打开呼叫菜单", "Open the stratagem menu first"),
                 t(
-                    "只改手柄工作内存。点「恢复原配置」撤销本次改动，或重启手柄回到板载配置。",
-                    "Changes stay in controller RAM. Restore original undoes the changes, or restart the controller to reload its saved profile.",
+                    "呼叫键已设为宏时，先在空间站把空闲实体键映射为呼叫键。游戏里按住呼叫键，等菜单出现后别松手，再轻按配备键。",
+                    "If a macro uses the menu button, map a spare button to the menu input in Space Station. In game, hold the menu button until the menu opens. Keep holding it and tap the button on the card.",
+                ),
+            ),
+            (
+                t("宏空间不足时", "If the macros do not fit"),
+                t(
+                    "四键都不会改动。暂停自动切换，在空间站将四个配备宏各设为含 9 个方向的单次宏，A 保持增援。保存后点「读取手柄」，再载入。",
+                    "All four bindings stay unchanged. Pause auto mode. In Space Station, give each loadout macro nine directions and keep A on Reinforce. Save, click Read controller and apply again.",
                 ),
             ),
         )

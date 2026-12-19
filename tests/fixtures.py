@@ -20,7 +20,8 @@ CODES = ("0121", "110", "20112", "203011", "23201", "1132", "01222", "112312")
 LIB = {seq: macro(seq) for seq in (*CODES, REINFORCE)}
 
 
-def slot():
+def slot(*, packed=None):
+    """Build five roomy slots, or pack custom (key, sequence) pairs without gaps."""
     buf = bytearray([255] * 840)
     buf[:3] = b"\x01\x03M"
     for key in range(32):
@@ -31,12 +32,13 @@ def slot():
     buf[770:776] = "HD2".encode("utf-16le")
     buf[230] = 5
     p = 236
-    for i, (k, s) in enumerate(zip([*KEYS, 4], [*CODES[:4], REINFORCE])):
+    entries = packed if packed is not None else zip([*KEYS, 4], [*CODES[:4], REINFORCE])
+    for i, (k, s) in enumerate(entries):
         buf[13 + 3 * k] = 32
         buf[231 + i] = (p - 236) // 4
-        block = encode(k, LIB[s])
+        block = encode(k, macro(s))
         buf[p : p + len(block)] = block
-        p += len(block)
+        p += len(block) if packed is not None else 104
     return bytes(buf)
 
 

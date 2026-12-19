@@ -46,14 +46,15 @@ Press **F10** in the game (default emergency pause) or click **Disable hotkeys**
 
 ## Apex 5 setup
 
-The app updates the active HD2 profile in controller RAM and checks it after reopening the connection. You still press the buttons yourself.
+The app updates the active HD2 profile in controller RAM only. It reconnects to verify the stored bindings. This check cannot confirm that the game received the directions.
 
 | Loadout order | First | Second | Third | Fourth | Unchanged |
 | --- | --- | --- | --- | --- | --- |
 | Default button | M5 | M6 | X | Y | A · Reinforce |
 
 - The tested controller is an Apex 5 on firmware 7.0.4.5 with the 2.4 GHz receiver.
-- Prepare onboard **slot 2** in Flydigi Space Station, name it **HD2** and assign five single-play direction macros to M5, M6, X, Y and A. A must already call Reinforce. Back up that profile. You can close Space Station afterwards.
+- Back up your profile in Flydigi Space Station. Set the name of onboard slot 2 to **HD2** and assign single-play direction macros to M5, M6, X, Y and A. Keep A on Reinforce.
+- Check which button opens the stratagem menu in the game. If its physical button now runs a macro, use Space Station to map a spare button to the menu input. Save the profile. You can then close Space Station.
 - Keep slot 2 selected. Do not switch slots or edit the profile in another app while applying changes. The app rejects an unexpected profile, device change or external edit.
 
 ## Run from source
@@ -78,10 +79,13 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 1. Choose **English** or **简体中文** in the upper right. The setting persists across launches.
 2. Click the **button label** on each card to choose **M1–M6, X or Y**. Choosing an occupied button swaps the two labels. A keeps its original Reinforce macro.
 3. Click a **stratagem icon** to search by name or direction sequence. Drag the icon onto another card to swap only those two stratagems. Both buttons stay in place. Press Esc to cancel or focus an icon and press Ctrl + Left or Right to swap with a neighbor.
-4. Gold borders mark pending changes. Click **Apply to controller** to activate the bindings. A paddle temporarily replaces its original mapping while assigned. Releasing that paddle restores its previous mapping. A vacated original macro key returns to its native function.
-5. **Save preset** stores both buttons and stratagems. **My presets** loads a set for review. Older presets use M5, M6, X and Y. The selected button order is saved locally in `data/buttons.json`.
-6. For automatic switching, set up recognition as described above, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
-7. **Read controller** shows the current RAM bindings. **Restore original** restores the session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
+4. Gold borders mark pending changes. Click **Apply to controller** and wait for verification. A paddle temporarily replaces its original mapping while assigned. Releasing that paddle restores its previous mapping. A vacated original macro key returns to its native function.
+5. **Hold the stratagem menu button in game.** When the menu appears, keep holding it and tap the physical button shown on the card. The macro enters the directions only.
+6. **Save preset** stores both buttons and stratagems. **My presets** loads a set for review. Older presets use M5, M6, X and Y. The selected button order is saved locally in `data/buttons.json`.
+7. For automatic switching, set up recognition as described above, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
+8. **Read controller** shows the current RAM bindings. **Restore original** restores the session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
+
+**If the macros do not fit**, the app leaves all four bindings unchanged. It uses the four existing macro slots, preserving their starting positions and A's Reinforce macro. To make room, pause auto mode and back up the profile. In Space Station, set each of the four loadout macros to play nine directions once. This covers the longest built-in sequence. Keep A on Reinforce. Save the profile, select HD2, click **Read controller** and apply your loadout again.
 
 ## Wiki library updates
 
@@ -108,6 +112,6 @@ The installer checks the [official CPython 3.14.11 embedded archive](https://www
 .\.venv\Scripts\python.exe tools\check_tree.py
 ```
 
-Tests use synthetic profiles and a simulated controller. On one Apex 5 with the Space Station desktop app closed, moving the four macros to M1–M4 was verified by reading back RAM. Restoring the original profile matched all 840 bytes. The background service stayed running. In-game playback was not tested.
+Automated tests use synthetic profiles and a simulated controller. On one Apex 5 running 7.0.4.5 with Space Station closed, Windows XInput reported the expected directions for X, Y, A, M5 and M6 after a change in macro length. This test stopped at controller output. Earlier checks of M1–M4 covered RAM readback and restoration of all 840 bytes. In-game playback was not tested.
 
 Keep `data/`, player masks, `.hd2-update-*/` backups and personal builds private. They can contain device-specific backups, player information and third-party assets. See [maintenance notes](CONTRIBUTING.md) and [third-party references](NOTICE.md). This is an independent project with no affiliation to the game or hardware vendors. The code is MIT licensed. [Helldivers Wiki contributors](https://helldivers.wiki.gg/wiki/Stratagems) retain separate terms for the artwork. See [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) where applicable and the ZIP’s `src/assets/wiki/CREDITS.txt` for individual credits. Check the applicable game and device rules before use.

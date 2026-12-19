@@ -3,6 +3,7 @@
 import os
 import struct
 import time
+from itertools import permutations
 from pathlib import Path
 
 import hid
@@ -93,6 +94,25 @@ def mapping(original, triggers):
     return header, order
 
 
+def fixed_order(data, groups, preferred):
+    """7.0.4.5 keeps the five playback addresses until the profile is reloaded.
+
+    Same-slot activation and successful readback do not refresh them. The
+    trigger is read from each body, so a short macro can use a smaller slot
+    without changing its button. Never borrow space from Reinforce.
+    """
+    starts = [236 + 4 * n for n in data[231:236]]
+    capacity = [end - start for start, end in zip(starts, starts[1:] + [768])]
+    movable = [i for i, key in enumerate(preferred) if key != 4]
+    for keys in permutations(preferred[i] for i in movable):
+        if all(len(groups[k]) <= capacity[i] for i, k in zip(movable, keys)):
+            order = preferred.copy()
+            for i, k in zip(movable, keys):
+                order[i] = k
+            return order
+    raise RuntimeError("HD2 宏空间不足，未写入。请按使用说明在空间站预留更长的方向宏。")
+
+
 def replace(data, selected, keys=tuple(KEYS)):
     keys = checked_keys(keys)
     base = bodies(data)
@@ -104,15 +124,11 @@ def replace(data, selected, keys=tuple(KEYS)):
         return data
     out = bytearray(data)
     out[:231] = header
-    end = 236
-    for i, key in enumerate(order):
+    for offset, key, old in zip(data[231:236], fixed_order(data, groups, order), base.values()):
+        start = 236 + 4 * offset
         block = groups[key]
-        require(end + len(block) <= 768, "超出宏空间")
-        out[231 + i] = (end - 236) // 4
-        out[end : end + len(block)] = block
-        end += len(block)
-    if end < 768:
-        out[end:768] = b"\xff" * (768 - end)
+        size = max(len(old), len(block))
+        out[start : start + size] = block.ljust(size, b"\xff")
     result = bytes(out)
     require(bodies(result) == groups, "宏写入范围异常")
     validate_edit(data, result)
@@ -251,9 +267,20 @@ class Pad:
 def validate_edit(old, new, original=None):
     baseline = old if original is None else original
     base = bodies(baseline)
-    for data in (old, new):
+    for previous, data in ((True, old), (False, new)):
         blocks = bodies(data)
         header, order = mapping(baseline, blocks)
+        if data[231:236] == baseline[231:236]:
+            order = fixed_order(baseline, blocks, order)
+        else:
+            # A pre-fix backup can be the source of a repair or a restore,
+            # never the destination of a new upload.
+            require(previous and original is not None, "宏索引异常")
+            end = 236
+            for offset, block in zip(data[231:236], blocks.values()):
+                require(236 + 4 * offset == end, "宏索引异常")
+                end += len(block)
+            require(data[end:768] == b"\xff" * (768 - end), "宏索引异常")
         require(
             data[:231] == header
             and data[768:] == baseline[768:]
@@ -322,7 +349,7 @@ class Session:
         pair = f.read_bytes()
         require(len(pair) == 1680, "备份大小异常")
         orig, last = pair[:840], pair[840:]
-        validate_edit(orig, last)
+        validate_edit(last, orig, original=orig)
         return orig, last
 
     def save(self, pad, orig, last):
