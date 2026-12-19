@@ -1,10 +1,11 @@
+import logging
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
-from apex import Pad, Session, show
+from apex import Pad, Session, bodies, encode, require, show, validate_edit
 from capture import Reader, game
-from macrolib import KEYS, library
+from macrolib import KEYS, catalog, library
 from vision import Recognizer, Stability, load_image
 
 
@@ -14,8 +15,9 @@ class Engine(QObject):
     connected = Signal(str)
     state = Signal(bool)
     done = Signal()
-    notice = Signal(str)
+    notice = Signal(object)
     ready = Signal(object, int)
+    busy = Signal(bool)
 
     def __init__(self, folder):
         super().__init__()
@@ -29,6 +31,7 @@ class Engine(QObject):
         self.last_msg = None
         self.can_apply = False
         self.stopping = False
+        self.verified = None
 
     def say(self, title, detail=""):
         msg = (title, detail)
@@ -54,14 +57,53 @@ class Engine(QObject):
         self.detector = Recognizer(self.lib, self.folder / "learned")
         self.ready.emit(self.lib, self.detector.count)
 
+    def choices(self, seqs):
+        supported = catalog()
+        require(
+            len(seqs) == len(set(seqs)) == 4 and all(s in self.lib and s in supported for s in seqs),
+            "请为四个按键选择不同的有效配备",
+        )
+        return [self.lib[s] for s in seqs]
+
+    def commit(self, pad, seqs, reactivate):
+        chosen = self.choices(seqs)
+        changed = self.session.apply(pad, chosen, reactivate=reactivate)
+        expected = pad.read()
+        validate_edit(expected, expected)
+        group = bodies(expected)
+        require(all(group[k] == encode(k, m) for k, m in zip(KEYS, chosen)), "四键宏与选项不一致")
+        return (pad.uid, pad.tag, expected), changed
+
+    def verify(self, token):
+        # Confirm working memory survives releasing and opening the HID handle.
+        uid, tag, expected = token
+        time.sleep(0.32)
+        with Pad() as other:
+            require(other.uid == uid and other.tag == tag, "设备或档位已切换，未确认结果")
+            require(other.read() == expected, "重新连接后配置有变化，请检查其他改键程序")
+        self.verified = tuple(show(expected)[k] for k in KEYS)
+        self.connected.emit("八爪鱼 5 已连接")
+        logging.info("verified HD2 profile over a new connection")
+
+    def load_manual(self, seqs):
+        self.say("正在载入四键配备", "正在核对 HD2 档位，请不要切换手柄配置。")
+        with Pad() as pad:
+            token, changed = self.commit(pad, seqs, True)
+        self.verify(token)
+        self.display.emit(self.verified, "手柄当前配置")
+        self.say(
+            "已载入手柄" if changed else "已重新激活当前配备", "已重新连接并回读核对，A 键保留增援。"
+        )
+
     def profile(self):
         try:
             with Pad() as pad:
                 data = pad.read()
             self.connected.emit("八爪鱼 5 已连接")
             mapped = show(data)
+            self.verified = tuple(mapped[k] for k in KEYS)
             self.display.emit(tuple(mapped[k] for k in KEYS), "手柄当前配置")
-            self.say("已读取 HD2", "开始后切回游戏，选满四格并停留约 3 秒，等同步提示。")
+            self.say("已读取 HD2", "点击任意卡片更换配备，也可以开始自动切换。")
         except Exception as e:
             self.connected.emit("手柄未就绪")
             self.say("等待连接 HD2", str(e))
@@ -82,6 +124,8 @@ class Engine(QObject):
             self.off()
             if action == "start":
                 self.reload()
+                if self.detector.head is None or self.detector.name is None or not self.detector.count:
+                    raise ValueError("请先按 README 准备定位样本和图标。手动载入仍可使用。")
                 self.last_seen = None
                 self.last_time = -100
                 self.enabled = True
@@ -90,10 +134,14 @@ class Engine(QObject):
                 self.say("正在等待出战画面", "只识别前台游戏中你的配备栏。")
                 self.clock.start()
             elif action == "pause":
+                if self.verified:
+                    self.display.emit(self.verified, "手柄当前配置")
                 self.say("已暂停自动切换", "保留手柄上当前的配备，可随时恢复。")
             elif action == "profile":
                 self.reload()
                 self.profile()
+            elif action == "apply":
+                self.load_manual(tuple(arg))
             elif action in ("preview", "array"):
                 self.reload()
                 img = load_image(arg) if action == "preview" else arg
@@ -108,14 +156,16 @@ class Engine(QObject):
             elif action == "restore":
                 with Pad() as pad:
                     changed = self.session.restore(pad)
-                    d = show(pad.read())
-                self.display.emit(tuple(d[k] for k in KEYS), "手柄当前配置")
+                    token = pad.uid, pad.tag, pad.read()
+                self.verify(token)
+                self.display.emit(self.verified, "手柄当前配置")
                 self.connected.emit("八爪鱼 5 已连接")
                 self.say(
                     "已恢复原配置" if changed else "已经是原配置", "已回读核对。自动切换处于暂停状态。"
                 )
         except Exception as e:
             self.off()
+            logging.warning("%s failed (%s)", action, type(e).__name__)
             self.say("操作未完成", str(e))
         finally:
             self.done.emit()
@@ -130,6 +180,7 @@ class Engine(QObject):
             if result.hits and not steady:
                 self.display.emit(result, "出战画面")
             if not result.valid:
+                self.last_seen = None
                 self.say(result.reason, "自动切换运行中，未写入新的配备。")
                 return
             if not steady:
@@ -141,6 +192,7 @@ class Engine(QObject):
                 return
             if now - self.last_time < 2.5 or not game() or not self.can_apply:
                 return
+            self.busy.emit(True)
             self.say("正在同步八爪鱼 5", "请勿切换档位或编辑飞智空间站。")
             with Pad() as pad:
                 if not self.can_apply or not game():
@@ -155,24 +207,23 @@ class Engine(QObject):
                 ):
                     self.stable.clear()
                     return
-                changed = self.session.apply(pad, [self.lib[s] for s in result.seqs])
+                token, changed = self.commit(pad, result.seqs, self.last_seen != result.seqs)
+            self.verify(token)
             self.last_time = time.monotonic()
             self.last_seen = result.seqs
             self.connected.emit("八爪鱼 5 已连接")
             self.display.emit(result, "手柄已回读")
-            self.say("当前配备已同步", "已回读核对，A 键仍为增援。")
+            self.say("当前配备已同步", "已重新连接并回读核对，A 键仍为增援。")
             if changed:
-                self.notice.emit(
-                    "  ·  ".join(
-                        k + " " + self.lib[s].name.split(" - ")[-1]
-                        for k, s in zip(KEYS.values(), result.seqs)
-                    )
-                )
+                self.notice.emit(result.seqs)
         except Exception as e:
             self.off()
+            logging.warning("automatic switch stopped (%s)", type(e).__name__)
             self.connected.emit("同步已暂停")
             self.say("自动切换已暂停", str(e))
             self.notice.emit(str(e))
+        finally:
+            self.busy.emit(False)
 
     @Slot()
     def close(self):

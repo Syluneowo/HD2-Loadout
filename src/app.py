@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QLockFile, QPointF, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QLockFile, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QIcon,
@@ -19,13 +19,17 @@ from PySide6.QtGui import (
     QShortcut,
 )
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QComboBox,
     QDialog,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -35,19 +39,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import lang
 from engine import Engine
-from macrolib import ASSETS, KEYS
+from lang import text as tr
+from macrolib import ASSETS, DATA, KEYS
+from presets import Presets, complete, place
 from vision import Scan, features
 
 ALIGN = Qt.AlignmentFlag
 GOLD = "#ffda47"
 WHITE = "#f2f4f7"
 DIM = "#9ba5b1"
-APPDIR = (
-    Path(sys.executable).parent
-    if getattr(sys, "frozen", False)
-    else Path(__file__).resolve().parent.parent
-) / "data"
+APPDIR = DATA
 BRIEF = "绝地潜兵 2 配备助手"
 STYLE = """
 QWidget { background:#101316; color:#edf1f4; font-family:"Microsoft YaHei UI"; font-size:14px; }
@@ -55,6 +58,24 @@ QLabel { background:transparent; border:none; }
 QToolTip { color:#eceff3; background:#22272c; padding:6px; border:1px solid #454d56; }
 QFrame#hero { border:1px solid #343a40; border-radius:12px; background:#1d2227; }
 QFrame#card { border:1px solid #30363c; border-radius:10px; background:#181d21; }
+QFrame#card:hover, QFrame#card:focus { border:1px solid #ffda47; background:#21282c; }
+QFrame#card[edited="true"] { border:1px solid #cba936; background:#23241e; }
+QComboBox#locale { background:#15191d; font-size:13px; padding:5px 10px;}
+QLineEdit {padding:9px; border:1px solid #414a51;background:#1b2126;border-radius:6px;}
+QLineEdit:focus {border-color:#ffda47;}
+QListWidget {background:transparent; outline:0; border:none;}
+QListWidget::item {background:#1b2127; border:1px solid #303a41; border-radius:8px; padding:4px;}
+QListWidget::item:hover {background:#303940; border-color:#c4cad0;}
+QListWidget::item:selected {background:#353325; border-color:#ffda47; color:#ffda47;}
+QScrollBar:vertical {background:#181e23;width:9px;border-radius:4px;}
+QScrollBar::handle:vertical {background:#515e69; min-height:32px;border-radius:4px;}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0px;}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent;}
+QPushButton#cat {font-size:13px;padding:6px 16px;}
+QPushButton#cat:checked {background:#393625; color:#ffdf64; border-color:#9e8b42;}
+QPushButton#apply {color:#ffda47; border-color:#9a813e; font-weight:bold; background:#2b291d;}
+QPushButton#apply:hover {background:#443b1f;}
+QPushButton#apply:disabled {color:#969278;border-color:#4c493d;background:#20211e;}
 QLabel#tag { color:#aab6bf; background:#22292e; border:1px solid #343b40; padding:5px 11px; border-radius:11px; font-size:12px; }
 QLabel#chip { background:#2c3339; color:#f0f3f5; border:1px solid #434b53; border-bottom:3px solid #424a51; border-radius:6px; font: bold 17px "Segoe UI"; padding:3px 9px; }
 QPushButton, QComboBox { background:#22282e; border:1px solid #373f47; border-radius:7px; padding:8px 15px; font-weight:500; }
@@ -143,8 +164,14 @@ def thumb(seq, sz=78):
 
 
 class Card(QFrame):
+    edit = Signal(int)
+
     def __init__(self, index, key):
         super().__init__()
+        self.index = index - 1
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.key = key
         self.setObjectName("card")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         root = QVBoxLayout(self)
@@ -155,14 +182,16 @@ class Card(QFrame):
         chip.setObjectName("chip")
         top.addWidget(chip)
         top.addStretch()
-        top.addWidget(label("0" + str(index), 14, "#87919c", True))
+        self.hint = label("", 12, "#aebac4")
+        top.addWidget(self.hint)
         root.addLayout(top)
         self.image = label("＋", 33, "#57626b", False, ALIGN.AlignCenter)
         self.image.setFixedHeight(86)
         root.addWidget(self.image)
         self.name = label("", 16, WHITE, True, ALIGN.AlignCenter)
         self.name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.name.setFixedHeight(27)
+        self.name.setFixedHeight(42)
+        self.name.setWordWrap(True)
         root.addWidget(self.name)
         self.arrows = label("", 17, "#b6c1c9", False, ALIGN.AlignCenter)
         self.arrows.setStyleSheet('font: bold 18px "Segoe UI Symbol";color:#b8c4cd;')
@@ -174,26 +203,177 @@ class Card(QFrame):
         root.addWidget(self.note)
         self.paint_value(None)
 
-    def paint_value(self, macro, hit=None, patch=None):
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(
+            event.position().toPoint()
+        ):
+            self.edit.emit(self.index)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.edit.emit(self.index)
+        else:
+            super().keyPressEvent(event)
+
+    def paint_value(self, macro, hit=None, patch=None, dirty=False):
+        self.hint.setText(tr("更换配备") + "  ⌄")
+        self.setProperty("edited", dirty)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.setAccessibleName(self.key + " " + tr("更换配备"))
         if macro is None:
-            self.name.setText("等待配备")
+            self.name.setText(tr("等待配备"))
+            self.name.setToolTip("")
             self.image.setText("＋")
             self.arrows.setText("—")
-            self.note.setText("空槽" if patch is not None else "尚未读取")
+            self.note.setText(tr("空槽" if patch is not None else "尚未读取"))
             self.note.setStyleSheet("color:#8f9ca6;font-size:12px;")
             return
-        name = macro.name.partition(" - ")[2]
-        self.name.setStyleSheet(f"font-weight:bold;font-size:{16 if len(name) < 9 else 13}px;")
+        name = lang.title(macro)
+        self.name.setStyleSheet(
+            f"font-weight:bold;font-size:{16 if len(name) < (16 if lang.English else 9) else 13}px;"
+        )
         self.name.setText(name)
-        self.name.setToolTip(macro.name)
+        self.name.setToolTip(name)
         self.arrows.setText(macro.arrows if len(macro.seq) <= 7 else macro.arrows.replace(" ", ""))
-        self.image.setPixmap(thumb(macro.seq) if hit is None or hit.ok else preview(patch))
+        pix = thumb(macro.seq) if hit is None or hit.ok else preview(patch)
+        if pix.isNull():
+            self.image.setText(self.key)
+        else:
+            self.image.setPixmap(pix)
+        ok = "Match " if lang.English else "相似度 "
+        uncertain = "Uncertain · " if lang.English else "待确认 · "
         self.note.setText(
-            ("相似度 " if hit.ok else "待确认 · ") + f"{hit.score:.0%}" if hit else "当前绑定"
+            (ok if hit.ok else uncertain) + f"{hit.score:.0%}"
+            if hit
+            else tr("待载入" if dirty else "当前绑定")
         )
         self.note.setStyleSheet(
-            "font-size:12px;color:" + ("#ffcf66" if hit and not hit.ok else "#9da9b4") + ";"
+            "font-size:12px;color:" + ("#ffcf66" if dirty or (hit and not hit.ok) else "#9da9b4") + ";"
         )
+
+
+class Picker(QDialog):
+    def __init__(self, lib, seqs, index, parent):
+        super().__init__(parent)
+        self.lib = lib
+        self.selection = seqs
+        self.index = index
+        self.chosen = None
+        self.category = ""
+        self.setWindowTitle(tr("选择配备"))
+        self.resize(846, 609)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 15)
+        layout.setSpacing(11)
+        head = row()
+        chip = QLabel(tuple(KEYS.values())[index])
+        chip.setObjectName("chip")
+        head.addWidget(chip)
+        head.addWidget(label(tr("选择配备"), 19, WHITE, True))
+        head.addStretch()
+        self.search = QLineEdit()
+        self.search.setFixedWidth(386)
+        self.search.setPlaceholderText(tr("搜索中文名、英文名或方向序列"))
+        self.search.setClearButtonEnabled(True)
+        head.addWidget(self.search)
+        layout.addLayout(head)
+        tabs = row(8)
+        self.buttons = {}
+        for cat, name in (("", "全部"), ("轨", "轨道"), ("鹰", "飞鹰"), ("支", "支援"), ("防", "防御")):
+            b = button(tr(name), lambda checked=False, c=cat: self.choose_category(c), "cat")
+            b.setAutoDefault(False)
+            b.setCheckable(True)
+            self.buttons[cat] = b
+            tabs.addWidget(b)
+        tabs.addStretch()
+        self.total = label("", 12, DIM)
+        tabs.addWidget(self.total)
+        layout.addLayout(tabs)
+        self.grid = QListWidget()
+        self.grid.setViewMode(QListWidget.ViewMode.IconMode)
+        self.grid.setMovement(QListWidget.Movement.Static)
+        self.grid.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.grid.setUniformItemSizes(True)
+        self.grid.setWordWrap(True)
+        self.grid.setSpacing(5)
+        self.grid.setIconSize(QSize(55, 55))
+        self.grid.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.grid.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.grid.itemClicked.connect(self.select)
+        self.grid.itemActivated.connect(self.select)
+        layout.addWidget(self.grid, 1)
+        foot = row()
+        self.footer = label("", 13, DIM)
+        foot.addWidget(self.footer)
+        foot.addStretch()
+        cancel = button(tr("取消"), self.reject)
+        cancel.setAutoDefault(False)
+        foot.addWidget(cancel)
+        layout.addLayout(foot)
+        self.grid.currentItemChanged.connect(self.details)
+        self.search.textChanged.connect(self.fill)
+        self.search.returnPressed.connect(lambda: self.select(self.grid.currentItem()))
+        self.choose_category("")
+        self.search.setFocus()
+
+    def choose_category(self, c):
+        self.category = c
+        for k, b in self.buttons.items():
+            b.setChecked(c == k)
+        self.fill()
+
+    def details(self, item, *_):
+        if not item:
+            return
+        seq = item.data(Qt.ItemDataRole.UserRole)
+        msg = lang.title(self.lib[seq]) + "     " + self.lib[seq].arrows
+        if seq in self.selection and self.selection.index(seq) != self.index:
+            key = tuple(KEYS.values())[self.selection.index(seq)]
+            msg += "    Swap with " + key if lang.English else "    与 " + key + " 交换"
+        self.footer.setText(msg)
+
+    def fill(self, *_):
+        self.grid.clear()
+        term = self.search.text().strip().lower()
+        current = None
+        for seq, m in self.lib.items():
+            if (
+                m.name.startswith("任")
+                or seq not in lang.titles()
+                or self.category
+                and m.name[0] != self.category
+            ):
+                continue
+            if (
+                term
+                and term
+                not in (
+                    m.name + " " + lang.titles()[seq] + " " + seq + " " + m.arrows.replace(" ", "")
+                ).lower()
+            ):
+                continue
+            item = QListWidgetItem(QIcon(thumb(seq, 55)), lang.title(m))
+            item.setData(Qt.ItemDataRole.UserRole, seq)
+            item.setSizeHint(QSize(148, 104))
+            item.setTextAlignment(ALIGN.AlignCenter)
+            item.setToolTip(lang.title(m) + "   " + m.arrows)
+            if seq == self.selection[self.index]:
+                current = item
+            self.grid.addItem(item)
+        self.total.setText(str(self.grid.count()))
+        self.footer.setText("")
+        if not self.grid.count():
+            self.footer.setText(tr("没有找到匹配的配备"))
+        elif current and not term:
+            self.grid.setCurrentItem(current)
+        else:
+            self.grid.setCurrentRow(0)
+
+    def select(self, item):
+        if item:
+            self.chosen = item.data(Qt.ItemDataRole.UserRole)
+            self.accept()
 
 
 class Window(QWidget):
@@ -202,13 +382,23 @@ class Window(QWidget):
 
     def __init__(self, auto=False, initial=None):
         super().__init__()
-        self.setWindowTitle(BRIEF)
+        lang.load(APPDIR)
+        self.setWindowTitle(tr(BRIEF))
         self.setWindowIcon(QIcon(icon_pix(128)))
-        self.setMinimumSize(844, 542)
-        self.resize(956, 585)
+        self.setMinimumSize(912, 570)
+        self.resize(990, 605)
         self.setAcceptDrops(True)
         self.enabled = False
         self.pending = True
+        self.transferring = False
+        self.binding = ("",) * 4
+        self.selection = self.binding
+        self.last_scan = None
+        self.source_id = "战略配备"
+        self.msg = ("准备读取 HD2", "正在检查宏库和当前档位。")
+        self.connection_id = "正在读取手柄"
+        self.presets = Presets(APPDIR)
+        self.next_edit = None
         self.preview_result = None
         self.initial = initial
         self.autostart = auto
@@ -223,13 +413,22 @@ class Window(QWidget):
         logo = QLabel()
         logo.setPixmap(icon_pix(40))
         title.addWidget(logo)
-        title.addWidget(label("配备助手", 23, WHITE, True))
+        self.brand = label(tr("配备助手"), 23, WHITE, True)
+        title.addWidget(self.brand)
         title.addWidget(label("HD2", 14, GOLD, True))
         title.addStretch()
         self.link = QLabel("正在读取手柄")
         self.link.setObjectName("tag")
         title.addWidget(self.link)
-        title.addWidget(button("使用说明", self.help, "muted"))
+        self.locale = QComboBox()
+        self.locale.setObjectName("locale")
+        self.locale.addItems(["简体中文", "English"])
+        self.locale.setFixedWidth(116)
+        self.locale.setCurrentIndex(1 if lang.English else 0)
+        self.locale.currentIndexChanged.connect(self.language)
+        title.addWidget(self.locale)
+        self.helpbtn = button(tr("使用说明"), self.help, "muted")
+        title.addWidget(self.helpbtn)
         main.addLayout(title)
         hero = QFrame()
         hero.setObjectName("hero")
@@ -255,38 +454,44 @@ class Window(QWidget):
         self.column = label("", 13, DIM)
         section.addWidget(self.column)
         section.addStretch()
-        section.addWidget(label("A   增援固定", 13, "#c5cfd7", True))
+        self.ainfo = label(tr("A   增援固定"), 13, "#c5cfd7", True)
+        section.addWidget(self.ainfo)
         section.addWidget(label(" /   20 ms", 13, DIM))
         main.addLayout(section)
         cards = row(12)
         for i, key in enumerate(KEYS.values(), 1):
             card = Card(i, key)
+            card.edit.connect(self.edit)
             self.cards.append(card)
             cards.addWidget(card, 1)
         main.addLayout(cards, 2)
         controls = row(9)
         self.readbtn = button("读取手柄", lambda: self.send("profile"))
-        self.imgbtn = button("导入截图", self.pick)
-        self.imgbtn.setToolTip("支持拖放图片和 Ctrl+V 粘贴。仅预览，绝不写入。")
+        self.applybtn = button(tr("载入手柄"), self.apply_manual, "apply")
+        self.presetbtn = button(tr("我的方案") + "  ⌄", self.open_presets)
+        self.savebtn = button(tr("保存方案"), self.save_preset)
         self.learnbtn = button("校准图标", self.teach)
         self.restorebtn = button("恢复原配置", self.restore)
         controls.addWidget(self.readbtn)
-        controls.addWidget(self.imgbtn)
+        controls.addWidget(self.presetbtn)
+        controls.addWidget(self.savebtn)
         controls.addWidget(self.learnbtn)
         controls.addStretch()
         controls.addWidget(self.restorebtn)
+        controls.addWidget(self.applybtn)
         main.addLayout(controls)
         bottom = row()
         self.stats = label("飞智八爪鱼 5  /  第 2 档 HD2", 12, DIM)
         bottom.addWidget(self.stats)
         bottom.addStretch()
-        bottom.addWidget(label("仅本次连接生效  ·  不写入闪存", 12, DIM))
+        self.session_info = label(tr("仅本次连接生效  ·  不写入闪存"), 12, DIM)
+        bottom.addWidget(self.session_info)
         main.addLayout(bottom)
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         menu = QMenu(self)
-        menu.addAction("打开配备助手", self.bring)
+        self.openact = menu.addAction(tr("打开配备助手"), self.bring)
         self.trayact = menu.addAction("开始自动切换", self.toggle)
-        menu.addAction("退出", self.finish)
+        self.quitact = menu.addAction(tr("退出"), self.finish)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(
             lambda why: (
@@ -314,57 +519,221 @@ class Window(QWidget):
         self.worker.connected.connect(self.connection)
         self.worker.display.connect(self.display)
         self.worker.state.connect(self.set_active)
+        self.worker.busy.connect(self.set_busy)
         self.worker.done.connect(self.finished)
         self.worker.ready.connect(self.on_ready)
         self.worker.notice.connect(self.notify)
-        self.sync_buttons()
+        self.refresh_labels()
         self.thread_.start()
 
+    def language(self, index):
+        try:
+            lang.set_language(APPDIR, index == 1)
+        except OSError as exc:
+            self.status("操作未完成", str(exc))
+            self.locale.blockSignals(True)
+            self.locale.setCurrentIndex(int(lang.English))
+            self.locale.blockSignals(False)
+            return
+        self.refresh_labels()
+
+    def refresh_labels(self):
+        self.setWindowTitle(tr(BRIEF))
+        self.brand.setText(tr("配备助手"))
+        self.locale.setAccessibleName(tr("语言"))
+        self.ainfo.setText(tr("A   增援固定"))
+        self.session_info.setText(tr("仅本次连接生效  ·  不写入闪存"))
+        for b, s in [
+            (self.readbtn, "读取手柄"),
+            (self.applybtn, "载入手柄"),
+            (self.savebtn, "保存方案"),
+            (self.helpbtn, "使用说明"),
+            (self.learnbtn, "校准图标"),
+            (self.restorebtn, "恢复原配置"),
+            (self.openact, "打开配备助手"),
+            (self.quitact, "退出"),
+        ]:
+            b.setText(tr(s))
+        self.presetbtn.setText(tr("我的方案") + "  ⌄")
+        self.connection(self.connection_id)
+        self.status(*self.msg)
+        self.on_ready(self.lib, getattr(self, "count", 0))
+        self.set_active(self.enabled)
+        self.draw_cards()
+
     def connection(self, msg):
-        self.link.setText("●  " + msg)
+        self.connection_id = msg
+        self.link.setText("●  " + tr(msg))
         self.link.setStyleSheet("color:" + ("#8ed8b3" if "已连接" in msg else "#efc96b") + ";")
 
     def status(self, head, sub):
-        self.head.setText(head)
-        self.sub.setText(sub)
-        self.tray.setToolTip(BRIEF + "\n" + head)
+        self.msg = (head, sub)
+        self.head.setText(tr(head))
+        self.sub.setText(tr(sub))
+        self.tray.setToolTip(tr(BRIEF) + "\n" + tr(head))
 
     def notify(self, message):
         if self.tray.isVisible():
-            self.tray.showMessage(BRIEF, message, QSystemTrayIcon.MessageIcon.Information, 2400)
+            if isinstance(message, tuple):
+                message = "  ·  ".join(
+                    k + " " + lang.title(self.lib[s]) for k, s in zip(KEYS.values(), message)
+                )
+            self.tray.showMessage(tr(BRIEF), tr(message), QSystemTrayIcon.MessageIcon.Information, 2400)
 
     def on_ready(self, library, count):
         self.lib = library
-        self.stats.setText(f"飞智八爪鱼 5   /   第 2 档 HD2   /   {count} 个配备图标")
+        self.count = count
+        self.stats.setText(
+            f"Flydigi Apex 5   /   Slot 2 HD2   /   {count} icons"
+            if lang.English
+            else f"飞智八爪鱼 5   /   第 2 档 HD2   /   {count} 个配备图标"
+        )
 
     def display(self, result, source):
-        scan = isinstance(result, Scan)
-        self.preview_result = result if scan and source == "截图预览" else None
-        self.source.setText(source)
-        self.column.setText(f"·  第 {result.column} 列" if scan and result.column else "")
+        self.source_id = source
+        self.last_scan = result if isinstance(result, Scan) else None
+        self.preview_result = self.last_scan if source == "截图预览" else None
+        if self.last_scan:
+            self.selection = result.seqs if result.hits else ("",) * 4
+            if source == "手柄已回读":
+                self.binding = self.selection
+        else:
+            self.selection = tuple(result)
+            if source == "手柄当前配置":
+                self.binding = self.selection
+        self.draw_cards()
+
+    def draw_cards(self):
+        self.source.setText(tr(self.source_id))
+        scan = self.last_scan
+        self.column.setText(
+            (f"·  Column {scan.column}" if lang.English else f"·  第 {scan.column} 列")
+            if scan and scan.column
+            else ""
+        )
         for i, card in enumerate(self.cards):
-            if scan and result.hits:
-                hit = result.hits[i]
-                card.paint_value(self.lib.get(hit.seq), hit, result.patches[i])
+            if scan and scan.hits:
+                hit = scan.hits[i]
+                card.paint_value(self.lib.get(hit.seq), hit, scan.patches[i])
             else:
-                card.paint_value(self.lib.get(result[i]) if not scan else None)
+                card.paint_value(
+                    self.lib.get(self.selection[i]), dirty=self.selection[i] != self.binding[i]
+                )
         self.sync_buttons()
 
+    def set_busy(self, busy):
+        if self.transferring != busy:
+            self.transferring = busy
+            self.sync_buttons()
+
     def sync_buttons(self):
-        self.trayact.setEnabled(not self.pending)
-        self.start.setEnabled(not self.pending)
-        for b in (self.imgbtn, self.readbtn, self.restorebtn):
-            b.setEnabled(not self.enabled and not self.pending)
-        self.learnbtn.setEnabled(
-            not self.pending
-            and not self.enabled
-            and bool(self.preview_result and self.preview_result.patches)
+        idle = not self.pending and not self.transferring and not self.quitting
+        manual = idle and not self.enabled
+        self.trayact.setEnabled(idle)
+        self.start.setEnabled(idle)
+        for b in (self.readbtn, self.restorebtn, self.presetbtn):
+            b.setEnabled(manual)
+        for card in self.cards:
+            card.setEnabled(idle and bool(self.lib))
+        ok = (
+            manual
+            and complete(self.selection, self.lib)
+            and self.preview_result is None
+            and (not self.last_scan or self.last_scan.valid)
         )
+        self.applybtn.setEnabled(ok)
+        self.savebtn.setEnabled(ok)
+        self.learnbtn.setVisible(bool(self.preview_result and self.preview_result.patches))
+        self.learnbtn.setEnabled(manual)
+
+    def edit(self, index):
+        if self.pending or self.transferring:
+            return
+        if self.enabled:
+            self.next_edit = index
+            self.send("pause")
+            return
+        base = self.selection if not self.last_scan or self.last_scan.valid else self.binding
+        picker = Picker(self.lib, base, index, self)
+        if picker.exec() and picker.chosen:
+            self.stage(place(base, index, picker.chosen))
+        picker.deleteLater()
+
+    def stage(self, seqs):
+        self.display(tuple(seqs), "手动配备")
+        self.status("已选择手动配备", "点击「载入手柄」生效。自动切换已暂停。")
+
+    def apply_manual(self):
+        if (
+            not self.enabled
+            and not self.transferring
+            and self.preview_result is None
+            and (not self.last_scan or self.last_scan.valid)
+            and complete(self.selection, self.lib)
+        ):
+            self.send("apply", tuple(self.selection))
+
+    def question(self, message):
+        dlg = QMessageBox(QMessageBox.Icon.Question, tr(BRIEF), tr(message), parent=self)
+        yes = dlg.addButton("Confirm" if lang.English else "确定", QMessageBox.ButtonRole.AcceptRole)
+        no = dlg.addButton(tr("取消"), QMessageBox.ButtonRole.RejectRole)
+        dlg.setDefaultButton(no)
+        dlg.exec()
+        return dlg.clickedButton() == yes
+
+    def save_preset(self):
+        form = QInputDialog(self)
+        form.setWindowTitle(tr("保存方案"))
+        form.setLabelText(tr("输入方案名称"))
+        form.setOkButtonText(tr("保存方案"))
+        form.setCancelButtonText(tr("取消"))
+        if not form.exec():
+            return
+        name = form.textValue().strip()
+        try:
+            if name in self.presets.entries() and not self.question("覆盖同名方案？"):
+                return
+            self.presets.save(name, self.selection, self.lib)
+            self.status("方案已保存", name)
+        except (OSError, ValueError) as e:
+            self.status("操作未完成", str(e))
+
+    def open_presets(self):
+        try:
+            doc = self.presets.entries()
+            menu = QMenu(self)
+            if not doc:
+                menu.addAction("Save a loadout first" if lang.English else "先保存一套配备").setEnabled(
+                    False
+                )
+            for name, value in doc.items():
+                action = menu.addAction(name.replace("&", "&&"))
+                action.setData(("load", name))
+                action.setToolTip("  /  ".join(lang.title(self.lib[s]) for s in value if s in self.lib))
+            menu.setToolTipsVisible(True)
+            if doc:
+                menu.addSeparator()
+                rem = menu.addMenu(tr("删除方案"))
+                for name in doc:
+                    rem.addAction(name.replace("&", "&&")).setData(("delete", name))
+            chosen = menu.exec(self.presetbtn.mapToGlobal(self.presetbtn.rect().bottomLeft()))
+            if chosen and chosen.data():
+                action, name = chosen.data()
+                if action == "load":
+                    if not complete(doc[name], self.lib):
+                        raise ValueError("方案中的配备已不在当前宏库")
+                    self.stage(doc[name])
+                elif self.question("删除所选方案？"):
+                    self.presets.remove(name)
+                    self.status("方案已删除", name)
+            menu.deleteLater()
+        except (OSError, ValueError) as e:
+            self.status("操作未完成", str(e))
 
     def set_active(self, on):
         self.enabled = on
         self.start.setObjectName("pause" if on else "start")
-        self.start.setText("暂停自动切换" if on else "开始自动切换")
+        self.start.setText(tr("暂停自动切换" if on else "开始自动切换"))
         self.trayact.setText(self.start.text())
         self.start.style().unpolish(self.start)
         self.start.style().polish(self.start)
@@ -373,6 +742,10 @@ class Window(QWidget):
     def finished(self):
         self.pending = False
         self.sync_buttons()
+        if self.next_edit is not None:
+            index = self.next_edit
+            self.next_edit = None
+            QTimer.singleShot(0, lambda: self.edit(index))
         if not self.initialized:
             self.initialized = True
             if self.initial:
@@ -391,19 +764,12 @@ class Window(QWidget):
     def toggle(self):
         if not self.enabled:
             self.preview_result = None
-            if self.source.text() == "截图预览":
-                self.display(Scan(""), "战略配备")
+            if self.source_id in ("截图预览", "手动配备"):
+                self.display(self.binding, "手柄当前配置")
         self.send("pause" if self.enabled else "start")
 
     def restore(self):
         self.send("restore")
-
-    def pick(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, "选择武装配置截图", "", "截图 (*.png *.jpg *.jpeg *.bmp *.webp)"
-        )
-        if path:
-            self.send("preview", path)
 
     def paste(self):
         if self.enabled or self.pending:
@@ -432,12 +798,12 @@ class Window(QWidget):
         if self.enabled or not res or not res.patches:
             return
         dlg = QDialog(self)
-        dlg.setWindowTitle("校准图标")
+        dlg.setWindowTitle(tr("校准图标"))
         layout = QVBoxLayout(dlg)
         layout.setContentsMargins(22, 22, 22, 22)
         layout.setSpacing(12)
-        layout.addWidget(label("只为识别有误的图标指定正确宏", 17, WHITE, True))
-        layout.addWidget(label("只保存选中格的小图。新样本会在下次识别时生效。", 13, DIM))
+        layout.addWidget(label(tr("只为识别有误的图标指定正确宏"), 17, WHITE, True))
+        layout.addWidget(label(tr("只保存选中格的小图。新样本会在下次识别时生效。"), 13, DIM))
         choices = []
         for k, patch in zip(KEYS.values(), res.patches):
             line = row(14)
@@ -447,7 +813,7 @@ class Window(QWidget):
             line.addWidget(img)
             cb = QComboBox()
             cb.setMaxVisibleItems(12)
-            cb.addItem("不修改", None)
+            cb.addItem(tr("不修改"), None)
             eligible = features(patch)
             if eligible:
                 for s, m in self.lib.items():
@@ -455,17 +821,17 @@ class Window(QWidget):
                         m.name[0] != "任"
                         and {"支": 0, "轨": 2, "鹰": 2, "防": 1}.get(m.name[0]) == eligible[0]
                     ):
-                        cb.addItem(m.name, s)
+                        cb.addItem(lang.title(m), s)
             else:
                 cb.setEnabled(False)
             line.addWidget(cb, 1)
             layout.addLayout(line)
             choices.append(cb)
         foot = row()
-        foot.addWidget(button("打开样本文件夹", self.open_samples, "muted"))
+        foot.addWidget(button(tr("打开样本文件夹"), self.open_samples, "muted"))
         foot.addStretch()
-        foot.addWidget(button("取消", dlg.reject))
-        foot.addWidget(button("保存样本", dlg.accept, "start"))
+        foot.addWidget(button(tr("取消"), dlg.reject))
+        foot.addWidget(button(tr("保存样本"), dlg.accept, "start"))
         layout.addLayout(foot)
         if not dlg.exec():
             return
@@ -487,15 +853,20 @@ class Window(QWidget):
         os.startfile(f)
 
     def help(self):
-        QMessageBox.information(
-            self,
-            "使用说明",
-            "1. 连接八爪鱼 5，先切到第 2 档 HD2。用自动切换时，请勿同时在空间站里编辑。\n\n"
-            "2. 点击“开始自动切换”，回到游戏武装配置，选满后停留约 3 秒，等同步提示。图标从左到右绑定 M5、M6、X、Y，A 保持增援。\n\n"
-            "3. 最小化后继续运行。暂停后可拖入完整截图或按 Ctrl+V 预览，识别有误可用“校准图标”。\n\n"
-            "4. 暂停或退出会保留当前临时映射。用“恢复原配置”还原，或重启手柄回到上次在飞智里保存的配置。\n\n"
-            "仅适用于已校准的玩家名、中文界面、16∶9 和当前 HUD 比例。",
+        message = (
+            "1. Connect one Apex 5 and select slot 2 (HD2). Space Station can stay closed.\n\n"
+            "2. Click a card to pick a stratagem. Choosing an occupied item swaps slots. Click Apply to controller to activate all four. Save preset stores a local copy.\n\n"
+            "3. For auto mode, select all four items on the Chinese loadout screen and wait for verification. Clicking a card pauses auto mode. Minimize to the tray.\n\n"
+            "4. Restore original undoes temporary changes. Restarting the controller reloads its saved profile. Do not change slots while writing.\n\n"
+            "Changing the assistant language does not change game recognition. Paste or drop a screenshot while paused to calibrate."
+            if lang.English
+            else "1. 连接八爪鱼 5，切到第 2 档 HD2。飞智空间站可以保持关闭。\n\n"
+            "2. 点卡片更换配备，选中其他格的配备会交换位置。点「载入手柄」让四键生效，也可以保存到「我的方案」。\n\n"
+            "3. 自动模式下在中文武装配置页选满四格，等同步提示。点击卡片会暂停自动切换。最小化后在托盘运行。\n\n"
+            "4. 用「恢复原配置」撤销本次改动，也可重启手柄回到上次保存的配置。同步时请勿换档。\n\n"
+            "界面语言不影响游戏识别。暂停后可粘贴或拖入截图校准图标。"
         )
+        QMessageBox.information(self, tr("使用说明"), message)
 
     def bring(self):
         self.showNormal()
@@ -526,7 +897,7 @@ class Window(QWidget):
         self.worker.can_apply = False
         self.worker.stopping = True
         self.setEnabled(False)
-        self.head.setText("正在安全退出…")
+        self.head.setText(tr("正在安全退出…"))
         self.thread_.finished.connect(QApplication.instance().quit)
         self.ending.emit()
         self.tray.hide()
@@ -583,7 +954,8 @@ def main():
     APPDIR.mkdir(exist_ok=True, parents=True)
     lock = QLockFile(str(APPDIR / "app.lock"))
     if not lock.tryLock(60):
-        QMessageBox.information(None, BRIEF, "配备助手已在运行，请从任务栏通知区域打开。")
+        if "--check" not in sys.argv:
+            (APPDIR / "activate").touch()
         return
     file = next(
         (
@@ -597,7 +969,30 @@ def main():
         diagnostic(file)
         lock.unlock()
         return
+    import logging
+    from logging.handlers import RotatingFileHandler
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(message)s",
+        handlers=[
+            RotatingFileHandler(APPDIR / "loadout.log", maxBytes=64000, backupCount=1, encoding="utf-8")
+        ],
+    )
     win = Window("--auto" in sys.argv, file)
+
+    def raise_existing():
+        request = APPDIR / "activate"
+        if request.is_file():
+            try:
+                request.unlink()
+            except OSError:
+                return
+            win.bring()
+
+    watch = QTimer(win)
+    watch.timeout.connect(raise_existing)
+    watch.start(600)
     win.show()
     app.exec()
     if win.thread_.isRunning():

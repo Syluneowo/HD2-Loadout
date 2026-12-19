@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from dataclasses import dataclass
@@ -9,6 +10,7 @@ from pathlib import Path
 
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS = BASE / "assets"
+DATA = (Path(sys.executable).parent if getattr(sys, "frozen", False) else BASE.parent) / "data"
 FLY = Path(
     os.environ.get(
         "HD2_CONTROLLER_DIR",
@@ -65,7 +67,7 @@ class Macro:
         return " ".join("↑→↓←"[int(ch)] for ch in self.seq)
 
 
-def library(base=FLY):
+def read_station(base=FLY):
     path = base / "macro"
     result = {}
     for entry in decode((path / "index.dat").read_bytes())[2]:
@@ -103,16 +105,55 @@ def library(base=FLY):
     return result
 
 
-def config_tag(uid, base=FLY):
-    if len(uid) != 13 or not any(uid):
-        raise ValueError("无法确认手柄序列号")
-    path = base / "k5" / "onboard" / (uid.hex() + ".dat")
-    if not path.is_file():
-        raise ValueError("找不到这只八爪鱼 5 的飞智配置，先用空间站同步")
-    slots = decode(path.read_bytes()).get(1, [])
-    if len(slots) != 4:
-        raise ValueError("板载配置数量异常")
-    slot = decode(slots[1])
-    if (value(slot, 1), value(slot, 2), value(slot, 5)) != (1, 769, b"HD2"):
-        raise ValueError("第 2 档不是 HD2 或配置版本不支持")
-    return value(slot, 4)
+def directional(seq, name):
+    if not (3 <= len(seq) <= 16 and set(seq) <= set("0123")):
+        raise ValueError("方向序列格式无效")
+    steps = tuple(
+        (int(k), event, 0 if i == 0 and event == 1 else 20) for i, k in enumerate(seq) for event in (1, 0)
+    )
+    return Macro(seq, name, steps)
+
+
+def catalog():
+    return json.loads((ASSETS / "icons.json").read_text("utf-8"))
+
+
+def library(base=FLY, local=DATA):
+    # A private snapshot only names known sequences. Never replay arbitrary
+    # data from a JSON file or depend on a station process for activation.
+    saved = Path(local) / "macros.json"
+    standard = catalog()
+    if saved.is_file():
+        items = json.loads(saved.read_text("utf-8-sig"))
+        if not isinstance(items, dict):
+            raise ValueError("本地宏清单格式无效")
+        result = {
+            s: directional(s, name)
+            for s, name in items.items()
+            if (s in standard or s == REINFORCE)
+            and isinstance(name, str)
+            and name.startswith(("轨 - ", "鹰 - ", "支 - ", "防 - ", "任 - "))
+        }
+        if REINFORCE not in result or len(result) < 5:
+            raise ValueError("宏清单不完整，请重新导入方向宏")
+        return result
+    if (Path(base) / "macro" / "index.dat").is_file():
+        return read_station(base)
+    # The reference file groups the 18 defensive permits at the end.
+    defense = set(
+        "201030 201031 201200 2013 20123 201201 20112 20121 20110 20113 203111 21231 203113 223131 2300 2301 2331 2332".split()
+    )
+    names = {}
+    for seq, name in standard.items():
+        cat = (
+            "防"
+            if seq in defense
+            else "轨"
+            if name.startswith("Orbital ")
+            else "鹰"
+            if name.startswith("Eagle ")
+            else "支"
+        )
+        names[seq] = directional(seq, cat + " - " + name)
+    names[REINFORCE] = directional(REINFORCE, "任 - 增援")
+    return names

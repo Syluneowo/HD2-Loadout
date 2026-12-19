@@ -101,8 +101,8 @@ class Scan:
 class Recognizer:
     def __init__(self, lib, learned=None):
         self.lib = lib
-        self.name = load_image(ASSETS / "user.png", 0)
-        self.head = load_image(ASSETS / "header.png", 0)
+        self.name = load_image(ASSETS / "user.png", 0) if (ASSETS / "user.png").is_file() else None
+        self.head = load_image(ASSETS / "header.png", 0) if (ASSETS / "header.png").is_file() else None
         self.templates = [[] for _ in range(3)]
         paths = sorted((ASSETS / "icons").glob("*.png"))
         if learned:
@@ -158,6 +158,8 @@ class Recognizer:
         return self.scan_roi(roi)
 
     def scan_roi(self, roi):
+        if self.name is None or self.head is None or not self.count:
+            return Scan("自动识别需先准备本地图标和定位样本")
         head = roi(394, 93, 666, 202)
         v, tx, ty = find_text(head, self.head)
         if v < 0.61:

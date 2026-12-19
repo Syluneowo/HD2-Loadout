@@ -1,46 +1,73 @@
 # HD2-Loadout
 
-在《绝地潜兵 2》的武装配置页面识别自己的四个战略配备，临时更换飞智八爪鱼 5 当前 HD2 档的方向宏。Windows 本地运行。工具不会触发游戏按键或向手柄闪存保存配置。
+**English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-| 左起位置 | 1 | 2 | 3 | 4 | 固定 |
+HD2-Loadout is a Windows companion for **Helldivers 2** and the **Flydigi Apex 5**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. The app updates the active HD2 profile in controller RAM and checks it after reopening the connection. You still press the buttons yourself.
+
+| Loadout order | First | Second | Third | Fourth | Unchanged |
 | --- | --- | --- | --- | --- | --- |
-| 按键 | M5 | M6 | X | Y | A 增援 |
+| Button | M5 | M6 | X | Y | A · Reinforce |
 
-## 支持范围
+## Before you start
 
-- Windows x64，Python 3.12，八爪鱼 5 固件 7.0.4.5。已验证 2.4 GHz 接收器。请先备份自己的手柄设置。
-- 第 2 档名为 HD2，已有 M5、M6、X、Y 四个方向宏及 A 键增援宏，单次触发。按键及松开间隔为 20 ms。不要在同步期间换档或在其他程序中编辑配置。
-- 需要匹配的本地飞智宏库。名称以「轨 - 」「鹰 - 」「支 - 」「防 - 」「任 - 」开头，方向序列采用上右下左对应 0、1、2、3。仓库不包含他人的设备配置或宏文件。
-- 简体中文、16∶9、默认界面布局。截图定位样本由本人生成，首次准备时选出自己所在的列。更改玩家名、语言或 HUD 比例后需重新校准。
+- Use 64-bit Windows. The tested controller is an Apex 5 on firmware 7.0.4.5 with the 2.4 GHz receiver.
+- Prepare onboard **slot 2** in Flydigi Space Station, name it **HD2** and assign five single-play direction macros to M5, M6, X, Y and A. A must already call Reinforce. Back up that profile. You can close Space Station afterwards.
+- Keep slot 2 selected. Do not switch slots or edit the profile in another app while applying changes. The app rejects an unexpected profile, device change or external edit.
+- The manual picker works without game screenshots. Automatic recognition requires local templates, the Simplified Chinese loadout page and the calibrated 16∶9 HUD layout. Changing the app language does not change the game language it recognizes.
 
-## 本地运行
+## Run from source
 
-在项目根目录打开 PowerShell。请把环境变量改成自己飞智安装目录中的 Configs 下面的 Controller 文件夹。
+Open PowerShell in a checkout of the repository. Use Python 3.12 or the Windows build option below.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-win.txt
-$env:HD2_CONTROLLER_DIR = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Controller'
-```
-
-自行从 [参考图标项目](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/tree/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58) 取得该版本的 ZIP，保存成项目下的 icons.zip。准备一张自己在第 1 列的完整「武装配置」截图，保存成 loadout.png。若在其他列，改用对应的 1 至 4 列号。
-
-```powershell
-.\.venv\Scripts\python.exe tools\prepare_assets.py --icons icons.zip --screen loadout.png --column 1
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\pythonw.exe src\app.py
 ```
 
-点击「开始自动切换」，回到游戏选满四格，停留约 3 秒等同步提示。识别不确定、未选满或切出游戏均会重置稳定计数。最小化后可从托盘打开。暂停后可读取手柄或恢复原配置。退出不主动改动手柄。重启手柄会回到上次持久保存的配置。
+The repository includes 95 direction codes and reference names. The default library uses 20 ms steps. To reuse names from a compatible Space Station library, import a **local** snapshot. Set the path to your own Controller folder. This optional import expects the group prefixes 轨, 鹰, 支, 防 and 任 followed by a space, a hyphen and a space. Only recognized single-play direction sequences and their labels are used.
 
-## 开发与检查
+```powershell
+$controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Controller'
+.\.venv\Scripts\python.exe tools\import_library.py --controller $controller
+```
+
+## Use the app
+
+1. Choose **English** or **简体中文** in the upper right. The setting persists across launches.
+2. Click any card to search by name or direction sequence. Selecting an item already in another slot swaps the two. Gold borders mark pending changes. Click **Apply to controller** to send the four bindings. Reapplying the same set reactivates the profile without rewriting the macro data.
+3. **Save preset** stores a named set locally. **My presets** loads it for review. Applying is a separate action.
+4. For automatic switching, prepare the samples below, click **Start auto mode**, return to the game and select all four stratagems. Wait for the verification message. Clicking a card pauses automatic switching.
+5. **Read controller** shows the current RAM bindings. **Restore original** restores the saved session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
+
+## Local image recognition
+
+Supply a ZIP of [the reference icon revision](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/tree/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58) and an uncropped screenshot of your own loadout. Replace the file names below as needed. Set `--column` to your player position from 1 to 4 in that screenshot.
+
+```powershell
+.\.venv\Scripts\python.exe tools\prepare_assets.py --icons icons.zip --screen loadout.png --column 1
+.\.venv\Scripts\pythonw.exe src\app.py --auto
+```
+
+The app checks the foreground game's title area and player names, then reads the four slots for the matched player. It requires three stable scans and one final check. It does not read game memory, send keystrokes or save full game frames. While paused, paste or drop a screenshot for optional calibration. Uncertain or incomplete matches leave the current bindings alone.
+
+## Personal Windows installation
+
+With [uv](https://docs.astral.sh/uv/) installed, use PowerShell to create two shortcuts in a new folder. Prepare local templates first if you want automatic mode. Optionally append `-Controller $controller` to import local names.
+
+```powershell
+.\tools\make_portable.ps1 -Destination (Join-Path $env:LOCALAPPDATA 'HD2-Loadout')
+```
+
+The installer checks the [official CPython 3.14.11 embedded archive](https://www.python.org/downloads/release/python-31411/) and its interpreter signatures. Your shortcuts launch the Python source with that runtime. The Python Software Foundation signature covers the interpreter only. Keep Windows security features enabled.
+
+## Testing and privacy
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe tools\check_tree.py
 ```
 
-自动测试使用合成设备数据，无需手柄、飞智、游戏和截图。可用 `python -m PyInstaller HD2-Loadout.spec` 本地构建 Windows 目录版。该构建包含本机图标及定位图，**不要公开分发个人构建目录**。
+Tests use synthetic profiles and a simulated controller. Hardware testing verified RAM readback and restoration with the Space Station desktop app closed. The background service stayed running. That test did not exercise in-game button playback.
 
-[维护说明](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [第三方来源](NOTICE.md) · [MIT 许可](LICENSE)
-
-非官方个人项目，与游戏及硬件厂商没有隶属关系。使用前请自行了解游戏服务和设备的相关规则。
+Keep `data/`, generated icons, player masks and personal builds private. They can contain device-specific backups, player information and third-party assets. See [maintenance notes](CONTRIBUTING.md) and [third-party references](NOTICE.md). This is an independent project with no affiliation to the game or hardware vendors. Check the applicable game and device rules before use.

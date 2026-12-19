@@ -7,7 +7,7 @@ from pathlib import Path
 
 import hid
 
-from macrolib import KEYS, REINFORCE, config_tag
+from macrolib import KEYS, REINFORCE
 
 SLOT = 1
 PAGE = slice(230, 768)
@@ -121,7 +121,12 @@ class Pad:
                 "当前工具只对八爪鱼 5 固件 7.0.4.5 开放同步",
             )
             self.uid = self.ask(4)[6:19]
-            self.tag = config_tag(self.uid)
+            require(
+                len(self.uid) == 13 and any(self.uid) and self.uid != b"\xff" * 13, "无法确认手柄身份"
+            )
+            # The live status and the bank read must agree. Cached station
+            # files describe the last desktop sync, not the current session.
+            self.tag = self.active_version()
             self.guard()
         except Exception:
             self.dev.close()
@@ -155,11 +160,14 @@ class Pad:
         self.begin(cmd, payload)
         return self.receive(cmd, time.monotonic() + 0.55)
 
-    def guard(self):
-        require(self.ask(4)[6:19] == self.uid, "手柄已更换")
+    def active_version(self):
         status = self.ask(161)
         require(status[6] == SLOT, "请先在手柄上选第 2 档 HD2")
-        require(u16(status, 9) == self.tag, "HD2 已在别处更新，请先用飞智空间站同步")
+        return u16(status, 9)
+
+    def guard(self):
+        require(self.ask(4)[6:19] == self.uid, "手柄已更换")
+        require(self.active_version() == self.tag, "手柄档位版本已改变，请重新读取")
 
     def read(self, validate=True):
         self.guard()
@@ -174,7 +182,7 @@ class Pad:
         data = b"".join(packets[k] for k in range(42))
         self.guard()
         check_base(data)
-        require(u16(data, 225) == self.tag, "手柄档位与空间站版本不一致")
+        require(u16(data, 225) == self.tag, "手柄状态与档位内容不一致，已停止")
         if validate:
             bodies(data)
         return data
@@ -193,6 +201,9 @@ class Pad:
     def apply_checked(self, before, after):
         self.send_ranges(before, after)
         require(self.read() == after, "传输后回读内容不一致")
+        self.activate(after)
+
+    def activate(self, after):
         self.guard()
         self.ask(162, bytes([SLOT]))
         require(self.read() == after, "应用后回读内容不一致")
@@ -271,7 +282,10 @@ class Session:
         self.folder.mkdir(parents=True, exist_ok=True)
 
     def file(self, pad):
-        return self.folder / (pad.uid.hex() + "-session.bin")
+        current = self.folder / (pad.uid.hex() + "-session.bin")
+        if not current.exists() and any(self.folder.glob("*-session.bin")):
+            raise RuntimeError("当前手柄与已有备份不匹配，已停止")
+        return current
 
     def get(self, pad):
         f = self.file(pad)
@@ -289,15 +303,18 @@ class Session:
         tmp.write_bytes(orig + last)
         os.replace(tmp, name)
 
-    def apply(self, pad, chosen):
+    def apply(self, pad, chosen, *, reactivate=False):
         data = pad.read()
         target = replace(data, chosen)
         validate_edit(data, target)
-        if data == target:
-            return False
         prev = self.get(pad)
         if prev and data not in prev and u16(data, 225) == u16(prev[0], 225):
             raise RuntimeError("手柄内容由其他程序改动，重启手柄后再试")
+        if data == target:
+            if reactivate:
+                require(pad.read() == data, "手柄内容已改变，请重新读取")
+                pad.activate(target)
+            return False
         orig = prev[0] if prev and data == prev[1] else data
         self.save(pad, orig, target)
         try:
