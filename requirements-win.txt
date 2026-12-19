@@ -1,0 +1,8 @@
+hidapi==0.16.0
+mss==10.2.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pyside6-essentials==6.12.1
+shiboken6==6.12.1
