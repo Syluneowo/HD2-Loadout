@@ -84,7 +84,7 @@ class ReleaseWindow(unittest.TestCase):
         self.addCleanup(self.win.close)
         self.enterContext(patch("lang.English", False))
         self.fetch = self.enterContext(patch("project.latest", return_value=project.TAG))
-        self.browse = self.enterContext(patch("release_ui.QDesktopServices.openUrl", return_value=True))
+        self.browse = self.enterContext(patch("release_ui.LinkBar.open"))
         self.up = SoftwareUpdates(self.win, self.folder)
 
     def settle(self):
@@ -128,9 +128,9 @@ class ReleaseWindow(unittest.TestCase):
         self.assertIn("发现新版本", dlg.status.text())
         self.browse.assert_not_called()
         dlg.project_link.click()
-        self.assertEqual(self.browse.call_args.args[0].toString(), project.PROJECT)
+        self.browse.assert_called_once_with(project.PROJECT)
         dlg.releases.click()
-        self.assertEqual(self.browse.call_args.args[0].toString(), project.release_page("v2.10.0"))
+        self.browse.assert_called_with(project.release_page("v2.10.0"))
         lang.English = True
         self.up.refresh()
         self.assertIn("Update available", dlg.status.text())
@@ -140,7 +140,7 @@ class ReleaseWindow(unittest.TestCase):
         self.assertIn("Could not verify", dlg.status.text())
         self.assertTrue(dlg.check.isEnabled())
         dlg.releases.click()
-        self.assertEqual(self.browse.call_args.args[0].toString(), project.RELEASES)
+        self.browse.assert_called_with(project.RELEASES)
         self.fetch.side_effect = None
         self.fetch.return_value = "v0.1.0"
         dlg.check.click()

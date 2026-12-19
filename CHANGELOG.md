@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.5.2](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.2)
+
+- 修复「检查更新」窗口中项目和发行页链接在默认浏览器闪退时无法查看的问题。助手会显示 GitHub 最新项目说明或发行记录，离线时读取随包文档。可选「助手内查看」「复制链接」，或在阅读窗口点「用 Edge 打开」，无需更改默认浏览器。
+
 ## [0.5.1](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
 
 - Windows 便携包新增 `HD2-Loadout.exe` 和[双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html)。请完整解压后启动，保留 `runtime/` 和 `src/`。启动器尚未签名。

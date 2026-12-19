@@ -2,17 +2,17 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://github.com/Syluneowo/HD2-Loadout) · [Release notes](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
+By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://github.com/Syluneowo/HD2-Loadout) · [Release notes](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.2)
 
 HD2-Loadout is a Windows x64 companion for **Helldivers 2**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. Choose **Apex 5** for a Flydigi controller or **KB/M** for keyboard and mouse support (Beta).
 
 ## Start with the Windows ZIP
 
-1. Extract **[the complete Windows x64 ZIP](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/HD2-Loadout-v0.5.1-windows-x64.zip)** to a writable folder. Open **HD2-Loadout.exe** in the extracted folder. Keep `runtime/` and `src/` beside it. Python is included. The launcher is unsigned. If Windows warns you, verify the source and [SHA-256 checksum](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Checksums-SHA256.txt). Keep system protections enabled.
+1. Extract **[the complete Windows x64 ZIP](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/HD2-Loadout-v0.5.2-windows-x64.zip)** to a writable folder. Open **HD2-Loadout.exe** in the extracted folder. Keep `runtime/` and `src/` beside it. Python is included. The launcher is unsigned. If Windows warns you, verify the source and [SHA-256 checksum](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Checksums-SHA256.txt). Keep system protections enabled.
 2. Choose **English** or **简体中文** at the top right. Click a card icon or **＋**. All **95 built-in stratagems** have offline Wiki icons and English and Simplified Chinese names. Search in either language or by direction sequence. Manual selection needs no screenshot or separate downloads.
 3. Select **Apex 5** or **KB/M β** and follow the device steps below. To open keyboard mode directly when the app is closed, run `Loadout-Keyboard.cmd`.
 
-For illustrated instructions, open **Help → Illustrated guide** or `Guide.html` in the ZIP. You can also [download the bilingual guide](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html) separately and open it offline.
+For illustrated instructions, open **Help → Illustrated guide** or `Guide.html` in the ZIP. You can also [download the bilingual guide](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Guide.html) separately and open it offline.
 
 ## Automatic recognition (optional)
 
@@ -29,6 +29,8 @@ The app compares your name locally against the visible text in all four player c
 - **Coming from v0.5.0 or earlier?** Upgrade manually once. Exit the old app, back up its folder and extract the new ZIP to a fresh location. Copy your `data/` and any personal `src/assets/header.png`, `src/assets/user.png` and `src/assets/icons/` into the matching locations. Keep the new `src/assets/wiki/` and `icons.json`. Point any desktop shortcut to the new EXE.
 - **Portable v0.5.1 and later** check GitHub Releases on startup and every 24 hours. Open **Check for updates** in the footer to check manually or turn off scheduled checks. For a newer version, pause automatic mode, disable hotkeys and wait for any controller transfer to finish. Click **Update now**.
 - The updater verifies the ZIP against the SHA-256 digest from GitHub release metadata, replaces managed files and keeps your `data/` and personal masks. It restarts with hotkeys and automatic mode off. Previous program files stay under `.hd2-update-*/previous/`. If replacement or early startup fails, the updater attempts to roll back. Keep the backup if recovery is incomplete. **Library** handles Wiki additions separately.
+
+In v0.5.2, if the default browser closes immediately after you open the project or release link in **Check for updates**, the app shows the latest GitHub README or release notes. Offline, it uses the bundled documents. You can also select **View in app** or **Copy link**. **Open in Edge** in the reader leaves your default browser unchanged.
 
 ## Keyboard and mouse · Beta
 

@@ -85,6 +85,7 @@ ZH = {
 <li>从旧版升级或自动更新失败时，先退出助手，把新 ZIP 解压到新目录。备份后迁移原有的 <code>data</code>、<code>src/assets/icons</code>、<code>src/assets/header.png</code> 和 <code>src/assets/user.png</code>。保留新版 <code>icons.json</code>，重新创建快捷方式。</li>
 <li>要查看新战备，打开右上角的<b>配备库</b>。核对 Wiki 条目及方向序列，勾选需要的项目后再确认加入。</li>
 </ol>
+<p>从 v0.5.2 起，点击项目或发行页链接后，如果默认浏览器闪退，助手会显示 GitHub 最新的项目说明或发行记录，离线时显示随包文档。也可点<b>助手内查看</b>或<b>复制链接</b>。阅读窗口中的<b>用 Edge 打开</b>不会更改默认浏览器。</p>
 """,
     "help": """
 <details open><summary>只有英文名称，或看不到图标</summary>
@@ -160,6 +161,7 @@ EN = {
 <li>For older versions or failed updates, exit the app and extract the new ZIP into a fresh folder. After backing up, copy your existing <code>data</code>, <code>src/assets/icons</code>, <code>src/assets/header.png</code> and <code>src/assets/user.png</code> if present. Keep the new <code>icons.json</code> and recreate shortcuts.</li>
 <li>For new stratagems, open <b>Library</b> at the top right. Review Wiki entries and direction codes, select the ones you want and confirm.</li>
 </ol>
+<p>From v0.5.2, if the default browser closes immediately after you open the project or release link, the app shows the latest GitHub README or release notes. Offline, it uses the bundled documents. You can also choose <b>View in app</b> or <b>Copy link</b>. In the reader, <b>Open in Edge</b> leaves your default browser unchanged.</p>
 """,
     "help": """
 <details open><summary>Only English names or missing icons</summary>

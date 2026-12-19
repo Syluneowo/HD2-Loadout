@@ -2,17 +2,17 @@
 
 [English](README.md) · **简体中文** · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
 
-作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [v0.5.1 发行说明](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.1)
+作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [v0.5.2 发行说明](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.2)
 
 《绝地潜兵 2》Windows x64 本地工具。可以手动选择四个战略配备，也可以自动识别中文武装配置页面里自己的四格。使用飞智八爪鱼 5 时选「手柄」，使用键盘和鼠标时选「键鼠」（Beta）。
 
 ## 首次使用
 
-1. [下载完整的 Windows x64 压缩包](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/HD2-Loadout-v0.5.1-windows-x64.zip)，全部解压到可写文件夹。双击 **HD2-Loadout.exe**，保留同目录的 `runtime/` 和 `src/`。无需另装 Python。启动器尚未签名，如遇 Windows 警告，请核实下载来源和 [SHA-256 校验值](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Checksums-SHA256.txt)，保持系统防护开启。
+1. [下载完整的 Windows x64 压缩包](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/HD2-Loadout-v0.5.2-windows-x64.zip)，全部解压到可写文件夹。双击 **HD2-Loadout.exe**，保留同目录的 `runtime/` 和 `src/`。无需另装 Python。启动器尚未签名，如遇 Windows 警告，请核实下载来源和 [SHA-256 校验值](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Checksums-SHA256.txt)，保持系统防护开启。
 2. 右上角选择「简体中文」或「English」。点击卡片图标或 **＋** 选配备。**内置 95 项均支持离线显示 Wiki 图标和中英文名称**，可直接搜中文、英文或方向序列。手选无需截图或额外下载。
 3. 在顶部选择「手柄」或「键鼠 β」，按下方对应说明操作。助手未运行时，也可以用 `Loadout-Keyboard.cmd` 直接进入键鼠模式。
 
-进入「使用说明 → 图文教程」或打开包内的 `Guide.html` 查看操作示例。也可以[单独下载双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.1/Guide.html)，用浏览器离线阅读。
+进入「使用说明 → 图文教程」或打开包内的 `Guide.html` 查看操作示例。也可以[单独下载双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Guide.html)，用浏览器离线阅读。
 
 ## 自动识别（可选）
 
@@ -29,6 +29,8 @@
 - **从 v0.5.0 或更早版本升级**需要手动下载一次。退出旧版并备份原目录，把新版 ZIP 解压到新目录。将旧版 `data/` 和已有的 `src/assets/header.png`、`src/assets/user.png`、`src/assets/icons/` 复制到对应位置，保留新版 `src/assets/wiki/` 和 `icons.json`。桌面快捷方式请指向新版 EXE。
 - **从 v0.5.1 起的 Windows 便携版**默认启动时及运行期间每 24 小时检查一次 GitHub 发行版。点窗口底部的「检查更新」可手动检查或关闭定期检查。发现新版时，先暂停自动模式、关闭快捷键，等待手柄传输完成，再点**「下载并更新」**。
 - 助手会按 GitHub 发行元数据中的 SHA-256 校验压缩包，替换程序文件并保留 `data/` 和个人定位样本。自动重启后快捷键和自动模式均关闭。原程序文件备份在 `.hd2-update-*/previous/`。替换或启动初期失败时会尝试回退，若恢复不完整请保留备份。「配备库」单独处理 Wiki 更新。
+
+从 v0.5.2 起，在「检查更新」中点击项目或发行页链接后，如果默认浏览器闪退，助手会直接显示 GitHub 最新的项目说明或发行记录，离线时显示随包文档。也可点「助手内查看」或「复制链接」。阅读窗口中的「用 Edge 打开」不会更改默认浏览器。
 
 ## 键鼠模式 · Beta
 

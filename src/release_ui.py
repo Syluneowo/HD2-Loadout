@@ -3,8 +3,7 @@
 from queue import Empty, SimpleQueue
 from threading import Event, Thread
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -19,6 +18,7 @@ from PySide6.QtWidgets import (
 import installer
 import lang
 import project
+from link_view import LinkBar
 from presets import read_json, save_json
 
 DAY = 24 * 60 * 60 * 1000
@@ -170,7 +170,16 @@ class About(QDialog):
         )
         self.project_link.setCursor(Qt.CursorShape.PointingHandCursor)
         self.project_link.clicked.connect(lambda: self.browse(project.PROJECT))
-        layout.addWidget(self.project_link)
+        destinations = QHBoxLayout()
+        destinations.addWidget(self.project_link, 1)
+        self.releases = QPushButton()
+        self.releases.setObjectName("apply")
+        self.releases.setStyleSheet("QPushButton#apply {padding:5px 10px;font-size:13px;}")
+        self.releases.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.releases.setAutoDefault(False)
+        self.releases.clicked.connect(self.visit_release)
+        destinations.addWidget(self.releases)
+        layout.addLayout(destinations)
         card = QFrame()
         card.setObjectName("card")
         panel = QVBoxLayout(card)
@@ -196,6 +205,8 @@ class About(QDialog):
         self.auto.setChecked(updates.auto)
         self.auto.toggled.connect(self.set_auto)
         layout.addWidget(self.auto)
+        self.links = LinkBar(self)
+        layout.addWidget(self.links)
         self.error = QLabel()
         self.error.setWordWrap(True)
         self.error.setStyleSheet("font-size:12px;color:#ffae8b;")
@@ -206,10 +217,6 @@ class About(QDialog):
         self.check.clicked.connect(updates.check)
         actions.addWidget(self.check)
         actions.addStretch()
-        self.releases = QPushButton()
-        self.releases.setObjectName("apply")
-        self.releases.clicked.connect(self.visit_release)
-        actions.addWidget(self.releases)
         self.install = QPushButton(t("下载并更新", "Update now"))
         self.install.setObjectName("apply")
         self.install.setAutoDefault(False)
@@ -233,13 +240,14 @@ class About(QDialog):
         self.check.setEnabled(not busy)
         available = up.newer and not busy and not up.failed and installer.portable(installer.ROOT)
         self.install.setVisible(available)
-        self.releases.setVisible(not available)
         self.auto.setEnabled(True)
         self.bar.hide()
         self.back.setEnabled(True)
         self.check.setText(t("检查中…", "Checking…") if busy else t("检查更新", "Check for updates"))
         self.releases.setText(
-            t("查看新版 ↗", "View update ↗") if up.newer else t("发行页面 ↗", "Releases ↗")
+            t("查看新版 ↗", "View release ↗")
+            if up.newer and not up.failed
+            else t("发行页面 ↗", "Releases ↗")
         )
         if busy:
             status = t("正在检查 GitHub 发行版…", "Checking GitHub Releases…")
@@ -260,7 +268,7 @@ class About(QDialog):
         elif available:
             info = t(
                 "下载并核验后，助手将自动关闭、更新并重启。保留方案、按键和识别样本。请先暂停自动模式并关闭快捷键。",
-                "The app will verify the download, update and restart. Settings, presets and calibration stay in place. Pause detection and disable hotkeys first.",
+                "Pause detection and disable hotkeys. The app verifies the ZIP, keeps your data and restarts.",
             )
         elif up.newer:
             info = t(
@@ -273,6 +281,7 @@ class About(QDialog):
                 "Install new releases here. The app restarts after an update. Use Library for stratagem updates.",
             )
         self.info.setText(info)
+        self.info.setMinimumHeight(self.info.heightForWidth(self.width() - 76))
         self.adjustSize()
 
     def idle(self):
@@ -305,6 +314,10 @@ class About(QDialog):
             )
             return
         self.installing = True
+        self.links.task.stop()
+        self.links.hide()
+        self.project_link.setEnabled(False)
+        self.releases.setEnabled(False)
         self.error.hide()
         self.check.setEnabled(False)
         self.install.hide()
@@ -349,6 +362,8 @@ class About(QDialog):
                 continue
             self.transfer.stop()
             self.installing = False
+            self.project_link.setEnabled(True)
+            self.releases.setEnabled(True)
             if outcome == "ready":
                 if not self.cancel.is_set() and self.idle():
                     try:
@@ -398,9 +413,5 @@ class About(QDialog):
         self.browse(project.release_page(up.tag) if up.newer and not up.failed else project.RELEASES)
 
     def browse(self, url):
-        if not QDesktopServices.openUrl(QUrl(url)):
-            self.error.setText(
-                t("无法打开浏览器，请复制链接。", "Copy this link into your browser.") + "\n" + url
-            )
-            self.error.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            self.error.show()
+        if not self.installing:
+            self.links.open(url)
