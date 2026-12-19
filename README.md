@@ -6,6 +6,9 @@ By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://git
 
 HD2-Loadout is a Windows x64 companion for **Helldivers 2**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. Choose **Apex 5** for a Flydigi controller or **KB/M** for keyboard and mouse support (Beta).
 
+> [!WARNING]
+> **Keyboard and mouse support (KB/M) is in beta and still under development.** In Helldivers 2, hotkeys may fail to trigger, or the game may ignore direction inputs even when the app sends them.
+
 ## Start with the Windows ZIP
 
 1. Extract **[the complete Windows x64 ZIP](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.3/HD2-Loadout-v0.5.3-windows-x64.zip)** to a writable folder. Open **HD2-Loadout.exe** in the extracted folder. Keep `runtime/` and `src/` beside it. Python is included. The launcher is unsigned. If Windows warns you, verify the source and [SHA-256 checksum](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.3/Checksums-SHA256.txt). Keep system protections enabled.
@@ -33,6 +36,8 @@ The app compares your name locally against the visible text in all four player c
 From v0.5.2 onward, if the default browser closes immediately after you open the project or release link in **Check for updates**, the app shows the latest GitHub README or release notes. Offline, it uses the bundled documents. You can also select **View in app** or **Copy link**. **Open in Edge** in the reader leaves your default browser unchanged.
 
 ## Keyboard and mouse · Beta
+
+**Test controls** checks whether the app detects your key presses. The game may still ignore them.
 
 Select **KB/M** or append `--keyboard` to the launch command below. This mode works without a controller or Space Station. **Hotkeys start off every time**, even with `--auto`.
 
