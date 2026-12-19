@@ -2,17 +2,17 @@
 
 [English](README.md) · **简体中文** · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
 
-作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [v0.5.2 发行说明](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.2)
+作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [v0.5.3 发行说明](https://github.com/Syluneowo/HD2-Loadout/releases/tag/v0.5.3)
 
 《绝地潜兵 2》Windows x64 本地工具。可以手动选择四个战略配备，也可以自动识别中文武装配置页面里自己的四格。使用飞智八爪鱼 5 时选「手柄」，使用键盘和鼠标时选「键鼠」（Beta）。
 
 ## 首次使用
 
-1. [下载完整的 Windows x64 压缩包](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/HD2-Loadout-v0.5.2-windows-x64.zip)，全部解压到可写文件夹。双击 **HD2-Loadout.exe**，保留同目录的 `runtime/` 和 `src/`。无需另装 Python。启动器尚未签名，如遇 Windows 警告，请核实下载来源和 [SHA-256 校验值](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Checksums-SHA256.txt)，保持系统防护开启。
+1. [下载完整的 Windows x64 压缩包](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.3/HD2-Loadout-v0.5.3-windows-x64.zip)，全部解压到可写文件夹。双击 **HD2-Loadout.exe**，保留同目录的 `runtime/` 和 `src/`。无需另装 Python。启动器尚未签名，如遇 Windows 警告，请核实下载来源和 [SHA-256 校验值](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.3/Checksums-SHA256.txt)，保持系统防护开启。
 2. 右上角选择「简体中文」或「English」。点击卡片图标或 **＋** 选配备。**内置 95 项均支持离线显示 Wiki 图标和中英文名称**，可直接搜中文、英文或方向序列。手选无需截图或额外下载。
 3. 在顶部选择「手柄」或「键鼠 β」，按下方对应说明操作。助手未运行时，也可以用 `Loadout-Keyboard.cmd` 直接进入键鼠模式。
 
-进入「使用说明 → 图文教程」或打开包内的 `Guide.html` 查看操作示例。也可以[单独下载双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.2/Guide.html)，用浏览器离线阅读。
+进入「使用说明 → 图文教程」或打开包内的 `Guide.html` 查看操作示例。也可以[单独下载双语图文教程](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.3/Guide.html)，用浏览器离线阅读。
 
 ## 自动识别（可选）
 
@@ -47,6 +47,8 @@
 ## 八爪鱼 5 使用前准备
 
 助手只更改手柄工作内存。重新连接后，助手能核对存入的按键配置，无法确认游戏是否收到了方向输入。
+
+**从 v0.5.2 或更早版本升级**时，如果提示旧版宏位置已改变，先点「恢复原配置」，再载入配备。如果解压到了新目录，没有带上旧备份，且手柄仍在运行旧版临时宏，请重启手柄并选回 HD2 后再读取。重启会清除临时改动。
 
 | 从左到右 | 第 1 格 | 第 2 格 | 第 3 格 | 第 4 格 | 保留原样 |
 | --- | --- | --- | --- | --- | --- |
