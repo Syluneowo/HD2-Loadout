@@ -1,4 +1,4 @@
-"""Read the user's own direction sequences from the Flydigi library. No edits."""
+"""Combine built-in and confirmed direction codes with private display names."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -20,6 +21,10 @@ FLY = Path(
 KEYS = {22: "M5", 23: "M6", 7: "X", 8: "Y"}
 BUTTONS = {18: "M1", 19: "M2", 20: "M3", 21: "M4", **KEYS}
 REINFORCE = "02130"
+WIKI_ZH = {
+    "BOM-30 Stone Burner": "BOM-30 石焚器",
+    "DI-2 Shield Piercer": "DI-2 破盾器",
+}
 
 
 def checked_keys(keys):
@@ -73,6 +78,7 @@ class Macro:
     seq: str
     name: str
     steps: tuple
+    wiki_title: str = ""
 
     @property
     def arrows(self):
@@ -117,32 +123,43 @@ def read_station(base=FLY):
     return result
 
 
-def directional(seq, name):
+def directional(seq, name, *, wiki_title=""):
     if not (3 <= len(seq) <= 16 and set(seq) <= set("0123")):
         raise ValueError("方向序列格式无效")
     steps = tuple(
         (int(k), event, 0 if i == 0 and event == 1 else 20) for i, k in enumerate(seq) for event in (1, 0)
     )
-    return Macro(seq, name, steps)
+    return Macro(seq, name, steps, wiki_title)
 
 
 def catalog():
     return json.loads((ASSETS / "icons.json").read_text("utf-8"))
 
 
-def library(base=FLY, local=DATA):
-    # A private snapshot only names known sequences. Never replay arbitrary
-    # data from a JSON file or depend on a station process for activation.
+@cache
+def _standard_codes():
+    return frozenset(catalog())
+
+
+def selectable(m):
+    return (
+        m.seq != REINFORCE
+        and not m.name.startswith("任")
+        and (m.seq in _standard_codes() or bool(m.wiki_title))
+    )
+
+
+def _private_names(base, local, allowed):
+    # Private files may customize names but never authorize a new code.
     saved = Path(local) / "macros.json"
-    standard = catalog()
     if saved.is_file():
         items = json.loads(saved.read_text("utf-8-sig"))
         if not isinstance(items, dict):
             raise ValueError("本地宏清单格式无效")
         result = {
-            s: directional(s, name)
+            s: name
             for s, name in items.items()
-            if (s in standard or s == REINFORCE)
+            if s in allowed
             and isinstance(name, str)
             and name.startswith(("轨 - ", "鹰 - ", "支 - ", "防 - ", "任 - "))
         }
@@ -150,12 +167,20 @@ def library(base=FLY, local=DATA):
             raise ValueError("宏清单不完整，请重新导入方向宏")
         return result
     if (Path(base) / "macro" / "index.dat").is_file():
-        return read_station(base)
-    # The reference file groups the 18 defensive permits at the end.
+        return {s: m.name for s, m in read_station(base).items() if s in allowed}
+    return {}
+
+
+def library(base=FLY, local=DATA):
+    from wiki_library import accepted
+
+    standard = catalog()
+    additions = accepted(Path(local), standard)
+    private = _private_names(base, local, set(standard) | set(additions) | {REINFORCE})
     defense = set(
         "201030 201031 201200 2013 20123 201201 20112 20121 20110 20113 203111 21231 203113 223131 2300 2301 2331 2332".split()
     )
-    names = {}
+    result = {}
     for seq, name in standard.items():
         cat = (
             "防"
@@ -166,6 +191,12 @@ def library(base=FLY, local=DATA):
             if name.startswith("Eagle ")
             else "支"
         )
-        names[seq] = directional(seq, cat + " - " + name)
-    names[REINFORCE] = directional(REINFORCE, "任 - 增援")
-    return names
+        result[seq] = directional(seq, private.get(seq, cat + " - " + name))
+    result[REINFORCE] = directional(REINFORCE, private.get(REINFORCE, "任 - 增援"))
+    for seq, row in additions.items():
+        if seq in result or seq != row["seq"] or row["group"] not in ("支", "轨", "鹰", "防"):
+            continue
+        title = row["name"]
+        label = private.get(seq, "").partition(" - ")[2] or WIKI_ZH.get(title, title)
+        result[seq] = directional(seq, row["group"] + " - " + label, wiki_title=title)
+    return result

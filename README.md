@@ -42,6 +42,14 @@ $controller = Join-Path $env:ProgramFiles 'Flydigi Space Station\Configs\Control
 6. For automatic switching, prepare the samples below, click **Start auto mode** and select four stratagems in the game. The app follows the chosen buttons from left to right. Wait for verification. Editing pauses auto mode.
 7. **Read controller** shows the current RAM bindings. **Restore original** restores the session baseline if the current state still matches. Exiting leaves temporary mappings active. Restarting the controller reloads its saved profile.
 
+## Wiki library updates
+
+**Library** checks the [Helldivers Wiki stratagem tables](https://helldivers.wiki.gg/wiki/Stratagems) in the background on launch and every 24 hours while the assistant runs. **Check now** requests a manual check. Checks stop when you exit. They send a fixed MediaWiki API request with the project name and contact URL. Screenshots, controller data, player names and presets stay on your PC.
+
+A **+number** shows entries awaiting review. Pause auto mode, inspect the names, sources and directions, then tick the ones you want and click **Add selected**. Closing the dialog leaves the list pending. Limited events are labeled. Reviewing or adding items leaves the four bindings unchanged. Choose them in the picker and apply as usual.
+
+The built-in 95 entries remain available offline. A failed check, incomplete page or conflicting direction code retains the last valid library. Confirmed additions and the review queue are stored separately under `data/wiki/`. After confirmation the app requests available reference icons from the Wiki and converts supported static shapes to local PNGs. A missing or unsupported icon still allows manual selection. Paste a screenshot while paused to calibrate it for automatic matching. Keep local files private and see [source credits](NOTICE.md).
+
 ## Local image recognition
 
 Supply a ZIP of [the reference icon revision](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/tree/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58) and an uncropped screenshot of your own loadout. Replace the file names below as needed. Set `--column` to your player position from 1 to 4 in that screenshot.

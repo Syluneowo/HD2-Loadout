@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from macrolib import ASSETS
+from macrolib import ASSETS, selectable
 
 cv2.setNumThreads(2)
 W, H = 2560, 1440
@@ -106,13 +106,22 @@ class Recognizer:
         self.templates = [[] for _ in range(3)]
         paths = sorted((ASSETS / "icons").glob("*.png"))
         if learned:
+            paths += [
+                learned.parent / "wiki" / "icons" / (seq + ".png")
+                for seq, macro in lib.items()
+                if macro.wiki_title and (learned.parent / "wiki" / "icons" / (seq + ".png")).is_file()
+            ]
             paths += sorted(learned.glob("*.png"))
         self.skipped = []
         for p in paths:
             seq = p.stem.split("-")[0]
-            if seq not in lib or lib[seq].name.startswith("任"):
+            if seq not in lib or not selectable(lib[seq]):
                 continue
-            f = features(load_image(p))
+            try:
+                f = features(load_image(p))
+            except (OSError, ValueError, cv2.error):
+                self.skipped.append(seq)
+                continue
             if f is None:
                 self.skipped.append(seq)
                 continue

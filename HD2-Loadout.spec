@@ -10,7 +10,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['PySide6.QtNetwork', 'PySide6.QtSvg', 'PySide6.QtOpenGL', 'PySide6.QtQml', 'PySide6.QtQuick', 'PySide6.QtWebEngineCore', 'PySide6.QtTest', 'tkinter', 'PIL', 'requests', 'setuptools', 'scipy'],
+    excludes=['PySide6.QtNetwork', 'PySide6.QtOpenGL', 'PySide6.QtQml', 'PySide6.QtQuick', 'PySide6.QtWebEngineCore', 'PySide6.QtTest', 'tkinter', 'PIL', 'requests', 'setuptools', 'scipy'],
     noarchive=False,
     optimize=0,
 )

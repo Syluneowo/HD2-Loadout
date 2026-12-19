@@ -23,8 +23,8 @@ EN = {
     "保存方案": "Save preset",
     "我的方案": "My presets",
     "选择按键": "Choose button",
-    "选择按键。选中已占用的按键时，两格的按键会互换。": "Select a button. Selecting an assigned button swaps the two labels.",
-    "点击选择配备，拖到另一格交换。也可按 Ctrl + ← / →。": "Click to select. Drag onto another slot to swap, or use Ctrl + ← / →.",
+    "选择已占用的按键可互换": "Pick an assigned button to swap",
+    "拖动或按 Ctrl + ← / → 交换": "Drag or Ctrl + ← / → to swap",
     "点按键改绑定，点图标选配备，拖动图标交换位置。": "Click a button to rebind it. Click an icon to choose a stratagem, or drag to swap.",
     "请从 M1～M6、X、Y 中选择四个不同的按键": "Pick four distinct buttons from M1–M6, X and Y.",
     "该按键已有连发或特殊映射，未覆盖": "This button has Turbo or a special mapping. Nothing changed.",
@@ -213,7 +213,9 @@ def titles():
     return catalog() | {REINFORCE: "Reinforce"}
 
 
+def english_title(m):
+    return m.wiki_title or titles().get(m.seq, m.name.split(" - ", 1)[-1])
+
+
 def title(m):
-    if English:
-        return titles().get(m.seq, m.name.split(" - ")[-1])
-    return m.name.split(" - ")[-1]
+    return english_title(m) if English else m.name.split(" - ", 1)[-1]

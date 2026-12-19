@@ -5,8 +5,8 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from apex import Pad, Session, bodies, encode, require, show, validate_edit
 from capture import Reader, game
-from macrolib import KEYS, catalog, checked_keys, library
-from presets import Loadout
+from macrolib import KEYS, checked_keys, library
+from presets import Loadout, complete
 from vision import Recognizer, Stability, load_image
 
 
@@ -55,16 +55,15 @@ class Engine(QObject):
         self.done.emit()
 
     def reload(self):
-        self.lib = library()
-        self.detector = Recognizer(self.lib, self.folder / "learned")
-        self.ready.emit(self.lib, self.detector.count)
+        # Publish the two together so a failed refresh keeps the old matcher
+        # and the exact set of selectable codes it was built with.
+        lib = library(local=self.folder)
+        detector = Recognizer(lib, self.folder / "learned")
+        self.lib, self.detector = lib, detector
+        self.ready.emit(lib, detector.count)
 
     def choices(self, seqs):
-        supported = catalog()
-        require(
-            len(seqs) == len(set(seqs)) == 4 and all(s in self.lib and s in supported for s in seqs),
-            "请为四个按键选择不同的有效配备",
-        )
+        require(complete(seqs, self.lib), "请为四个按键选择不同的有效配备")
         return [self.lib[s] for s in seqs]
 
     def commit(self, pad, seqs, reactivate, keys=tuple(KEYS)):
@@ -123,6 +122,9 @@ class Engine(QObject):
         try:
             if self.stopping:
                 return
+            if action == "refresh":
+                self.reload()
+                return
             self.off()
             if action == "start":
                 self.auto_keys = checked_keys(arg if arg is not None else tuple(KEYS))
@@ -169,7 +171,8 @@ class Engine(QObject):
                     "已恢复原配置" if changed else "已经是原配置", "已回读核对。自动切换处于暂停状态。"
                 )
         except Exception as e:
-            self.off()
+            if action != "refresh":
+                self.off()
             logging.warning("%s failed (%s)", action, type(e).__name__)
             self.say("操作未完成", str(e))
         finally:

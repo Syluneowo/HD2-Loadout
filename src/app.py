@@ -42,9 +42,10 @@ from PySide6.QtWidgets import (
 import lang
 from engine import Engine
 from lang import text as tr
-from macrolib import ASSETS, BUTTONS, DATA, KEYS
+from macrolib import ASSETS, BUTTONS, DATA, KEYS, selectable
 from presets import Loadout, Presets, complete, load_keys, place, save_keys, swap
 from vision import Scan, features
+from wiki_ui import Updates
 
 ALIGN = Qt.AlignmentFlag
 GOLD = "#ffda47"
@@ -55,13 +56,14 @@ BRIEF = "绝地潜兵 2 配备助手"
 STYLE = """
 QWidget { background:#101316; color:#edf1f4; font-family:"Microsoft YaHei UI"; font-size:14px; }
 QLabel { background:transparent; border:none; }
-QToolTip { color:#eceff3; background:#22272c; padding:6px; border:1px solid #454d56; }
+QToolTip { color:#eceff3; background:#22272c; font:normal 12px "Microsoft YaHei UI"; padding:0 4px; border:1px solid #454d56; }
 QFrame#hero { border:1px solid #343a40; border-radius:12px; background:#1d2227; }
 QFrame#card { border:1px solid #30363c; border-radius:10px; background:#181d21; }
 QFrame#card[edited="true"] { border:1px solid #cba936; background:#23241e; }
 QFrame#card[highlight="true"] { border:1px solid #ffda47; background:#21282c; }
 QFrame#card[drop="true"] { border:2px solid #ffda47; background:#343126; }
 QLabel#ghost { background:#232a30; border:1px solid #ffda47; border-radius:10px; }
+QLabel#icon { font-size:30px; color:#8897a4; }
 QLabel#icon:focus { border:1px solid #ffda47; border-radius:7px; }
 QLineEdit {padding:9px; border:1px solid #414a51;background:#1b2126;border-radius:6px;}
 QLineEdit:focus {border-color:#ffda47;}
@@ -209,6 +211,10 @@ def preview(patch, size=68):
 def thumb(seq, sz=78):
     pm = QPixmap(str(ASSETS / "icons" / (seq + ".png")))
     if pm.isNull():
+        pm = QPixmap(str(APPDIR / "learned" / (seq + "-user.png")))
+    if pm.isNull():
+        pm = QPixmap(str(APPDIR / "wiki" / "icons" / (seq + ".png")))
+    if pm.isNull():
         return pm
     im = pm.toImage().convertToFormat(QImage.Format.Format_RGBA8888)
     data = np.frombuffer(im.bits(), dtype=np.uint8).reshape((im.height(), im.bytesPerLine() // 4, 4))
@@ -234,7 +240,6 @@ class EquipmentIcon(QLabel):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAlignment(ALIGN.AlignCenter)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet("font-size:30px; color:#8897a4;")
         self.origin = None
         self.moving = False
 
@@ -319,6 +324,7 @@ class Card(QFrame):
         self.image.setFixedHeight(86)
         root.addWidget(self.image)
         self.name = label("", 16, WHITE, True, ALIGN.AlignCenter)
+        self.name.setObjectName("stratagemName")
         self.name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.name.setFixedHeight(42)
         self.name.setWordWrap(True)
@@ -343,9 +349,9 @@ class Card(QFrame):
     def paint_value(self, macro, hit=None, patch=None, dirty=False):
         self.keybtn.setText(self.key)
         self.keybtn.setAccessibleName(tr("选择按键") + " " + self.key)
-        self.keybtn.setToolTip(tr("选择按键。选中已占用的按键时，两格的按键会互换。"))
+        self.keybtn.setToolTip(tr("选择已占用的按键可互换"))
         self.image.setAccessibleName(self.key + " " + tr("选择配备"))
-        self.image.setToolTip(tr("点击选择配备，拖到另一格交换。也可按 Ctrl + ← / →。"))
+        self.image.setToolTip(tr("拖动或按 Ctrl + ← / → 交换"))
         self.mark("edited", dirty)
         if macro is None:
             self.name.setText(tr("等待配备"))
@@ -357,15 +363,14 @@ class Card(QFrame):
             return
         name = lang.title(macro)
         self.image.setAccessibleName(self.key + " " + tr("选择配备") + " · " + name)
-        self.name.setStyleSheet(
-            f"font-weight:bold;font-size:{16 if len(name) < (16 if lang.English else 9) else 13}px;"
-        )
+        size = 16 if len(name) < (16 if lang.English else 9) else 13
+        self.name.setStyleSheet(f"QLabel#stratagemName {{font-weight:bold;font-size:{size}px;}}")
         self.name.setText(name)
         self.name.setToolTip(name)
         self.arrows.setText(macro.arrows if len(macro.seq) <= 7 else macro.arrows.replace(" ", ""))
         pix = thumb(macro.seq) if hit is None or hit.ok else preview(patch)
         if pix.isNull():
-            self.image.setText("＋")
+            self.image.setText("◇" if macro.wiki_title else "＋")
         else:
             self.image.setPixmap(pix)
         ok = "Match " if lang.English else "相似度 "
@@ -466,18 +471,13 @@ class Picker(QDialog):
         term = self.search.text().strip().lower()
         current = None
         for seq, m in self.lib.items():
-            if (
-                m.name.startswith("任")
-                or seq not in lang.titles()
-                or self.category
-                and m.name[0] != self.category
-            ):
+            if not selectable(m) or self.category and m.name[0] != self.category:
                 continue
             if (
                 term
                 and term
                 not in (
-                    m.name + " " + lang.titles()[seq] + " " + seq + " " + m.arrows.replace(" ", "")
+                    m.name + " " + lang.english_title(m) + " " + seq + " " + m.arrows.replace(" ", "")
                 ).lower()
             ):
                 continue
@@ -557,6 +557,8 @@ class Window(QWidget):
         self.link = QLabel("正在读取手柄")
         self.link.setObjectName("tag")
         title.addWidget(self.link)
+        self.updates = Updates(self, APPDIR)
+        title.addWidget(self.updates.button)
         self.locale = ChoiceButton("", self.choose_language)
         title.addWidget(self.locale)
         self.helpbtn = button(tr("使用说明"), self.help, "muted")
@@ -691,6 +693,7 @@ class Window(QWidget):
     def refresh_labels(self):
         self.setWindowTitle(tr(BRIEF))
         self.brand.setText(tr("配备助手"))
+        self.updates.refresh()
         self.locale.setText("English" if lang.English else "简体中文")
         self.locale.setAccessibleName(tr("语言") + " · " + self.locale.text())
         self.ainfo.setText(tr("A   增援固定"))
@@ -735,6 +738,8 @@ class Window(QWidget):
     def on_ready(self, library, count):
         self.lib = library
         self.count = count
+        if self.request == "refresh":
+            self.draw_cards()
         self.stats.setText(
             f"Flydigi Apex 5   /   Slot 2 HD2   /   {count} icons"
             if lang.English
@@ -797,6 +802,7 @@ class Window(QWidget):
         if self.transferring != busy:
             self.transferring = busy
             self.sync_buttons()
+            self.updates.refresh_if_idle()
 
     def sync_buttons(self):
         idle = not self.pending and not self.transferring and not self.quitting
@@ -819,6 +825,8 @@ class Window(QWidget):
         self.savebtn.setEnabled(ok)
         self.learnbtn.setVisible(bool(self.preview_result and self.preview_result.patches))
         self.learnbtn.setEnabled(manual)
+        if self.updates.dialog:
+            self.updates.dialog.sync()
 
     def defer_edit(self, callback):
         if self.pending or self.transferring or self.quitting:
@@ -1002,6 +1010,7 @@ class Window(QWidget):
         self.start.style().unpolish(self.start)
         self.start.style().polish(self.start)
         self.sync_buttons()
+        self.updates.refresh_if_idle()
 
     def finished(self):
         self.pending = False
@@ -1026,6 +1035,7 @@ class Window(QWidget):
                 self.send("preview", self.initial)
             elif self.autostart:
                 self.send("start")
+        self.updates.refresh_if_idle()
 
     def send(self, op, data=None):
         if self.pending or self.quitting:
@@ -1037,7 +1047,8 @@ class Window(QWidget):
             data = self.keys
         self.request = op
         self.pending = True
-        self.worker.can_apply = False
+        if op != "refresh":
+            self.worker.can_apply = False
         self.sync_buttons()
         self.command.emit(op, data)
 
@@ -1099,7 +1110,7 @@ class Window(QWidget):
             if eligible:
                 for s, m in self.lib.items():
                     if (
-                        m.name[0] != "任"
+                        selectable(m)
                         and {"支": 0, "轨": 2, "鹰": 2, "防": 1}.get(m.name[0]) == eligible[0]
                     ):
                         cb.addItem(lang.title(m), s)
@@ -1139,13 +1150,13 @@ class Window(QWidget):
             "2. Click a button label to choose M1–M6, X or Y. Selecting an assigned button swaps the two labels. Click an icon to choose a stratagem. Drag it onto a slot to swap just the two stratagems. Esc cancels a drag.\n\n"
             "3. Apply to controller activates the four mappings. Presets include buttons and stratagems. Auto mode uses your selected buttons on the Chinese loadout screen. Editing pauses auto mode.\n\n"
             "4. Restore original undoes temporary changes. Restarting the controller reloads its saved profile. Do not change slots while writing.\n\n"
-            "Changing the assistant language does not change game recognition. Paste or drop a screenshot while paused to calibrate."
+            "5. Library checks the Wiki on launch and every 24 hours. Select new items and choose Add selected. Paste or drop a screenshot while paused to calibrate."
             if lang.English
             else "1. 连接八爪鱼 5，切到第 2 档 HD2。飞智空间站可以保持关闭。\n\n"
             "2. 点左上角选 M1～M6、X 或 Y。选已占用的按键会交换两个键位。点图标选配备，拖到另一格只交换两件配备。按 Esc 取消拖动。\n\n"
             "3. 点「载入手柄」生效。「保存方案」同时保存键位与配备。自动模式按设定键位匹配中文武装配置页的四格，手动编辑会暂停自动切换。\n\n"
             "4. 用「恢复原配置」撤销本次改动，也可重启手柄回到上次保存的配置。同步时请勿换档。\n\n"
-            "界面语言不影响游戏识别。暂停后可粘贴或拖入截图校准图标。"
+            "5.「配备库」在启动时和运行中每 24 小时检查 Wiki。勾选新配备后点「确认加入所选」。暂停后可粘贴或拖入截图校准图标。"
         )
         QMessageBox.information(self, tr("使用说明"), message)
 
@@ -1277,6 +1288,7 @@ def main():
     watch.timeout.connect(raise_existing)
     watch.start(600)
     win.show()
+    win.updates.start()
     app.exec()
     if win.thread_.isRunning():
         win.worker.can_apply = False

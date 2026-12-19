@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-from macrolib import BUTTONS, KEYS, catalog, checked_keys
+from macrolib import BUTTONS, KEYS, checked_keys, selectable
 
 
 class Loadout(NamedTuple):
@@ -28,11 +28,10 @@ def place(selection, index, code):
 
 
 def complete(selection, lib):
-    known = catalog()
     return (
         len(selection) == 4
         and len(set(selection)) == 4
-        and all(s in known and s in lib for s in selection)
+        and all(s in lib and lib[s].seq == s and selectable(lib[s]) for s in selection)
     )
 
 
