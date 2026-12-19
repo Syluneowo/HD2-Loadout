@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QLockFile, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QLockFile, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QIcon,
@@ -60,7 +60,6 @@ QFrame#hero { border:1px solid #343a40; border-radius:12px; background:#1d2227; 
 QFrame#card { border:1px solid #30363c; border-radius:10px; background:#181d21; }
 QFrame#card:hover, QFrame#card:focus { border:1px solid #ffda47; background:#21282c; }
 QFrame#card[edited="true"] { border:1px solid #cba936; background:#23241e; }
-QComboBox#locale { background:#15191d; font-size:13px; padding:5px 10px;}
 QLineEdit {padding:9px; border:1px solid #414a51;background:#1b2126;border-radius:6px;}
 QLineEdit:focus {border-color:#ffda47;}
 QListWidget {background:transparent; outline:0; border:none;}
@@ -83,6 +82,8 @@ QPushButton:hover, QComboBox:hover { background:#2d353d; border:1px solid #58657
 QPushButton:pressed { background:#161d22; }
 QPushButton:focus { border:1px solid #ffe077; }
 QPushButton:disabled { color:#626b74; background:#191d22; border-color:#252b30; }
+QPushButton#choice { text-align:left; padding:8px 32px 8px 12px; }
+QPushButton#choice:pressed { background:#34342b; border-color:#cba936; }
 QPushButton#start { background:#ffda47; color:#151819; border:none; font-weight:bold; font-size:16px; padding:13px 22px; }
 QPushButton#start:hover {background:#ffe57c;}
 QPushButton#start:disabled {background:#967f36; color:#433a21;}
@@ -90,9 +91,15 @@ QPushButton#pause { background:#313940; border:1px solid #535f69; font-size:16px
 QPushButton#pause:hover { background:#404b52; }
 QPushButton#muted { background:transparent; color:#bac5cd; border:none; padding:6px 4px; font-size:13px; }
 QPushButton#muted:hover { color:#ffda47; }
-QMenu { border:1px solid #48505b; padding:5px; }
-QMenu::item { padding:9px 20px; }
-QMenu::item:selected { background:#3f4a55; }
+QMenu { background:#1d2227; border:1px solid #414a53; padding:4px; }
+QMenu::item { padding:9px 16px; border-radius:5px; }
+QMenu#languages, QMenu#presets { border-radius:7px; }
+QMenu#languages::item { padding:9px 11px; }
+QMenu#presets::item { padding:9px 34px 9px 12px; }
+QMenu::item:selected { background:#333d46; }
+QMenu::item:checked { color:#ffda47; }
+QMenu::item:disabled { color:#aab6bf; }
+QMenu::separator { height:1px; background:#373f47; margin:4px 8px; }
 QComboBox QAbstractItemView { selection-background-color:#3c454c; }
 """
 
@@ -133,6 +140,49 @@ def button(text, fn, obj=""):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.clicked.connect(fn)
     return b
+
+
+class ChoiceButton(QPushButton):
+    """A text button with a scale-independent chevron and a shared popup anchor."""
+
+    def __init__(self, text, on_click):
+        super().__init__(text)
+        self.setObjectName("choice")
+        self.setMinimumWidth(106)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clicked.connect(on_click)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = "#bac5cd" if self.isEnabled() else "#626b74"
+        pen = QPen(QColor(GOLD if self.isDown() else color), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.translate(self.width() - 17, self.height() / 2)
+        if self.isDown():
+            p.rotate(180)
+        p.drawPolyline(QPolygonF([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)]))
+        p.end()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.click()
+        else:
+            super().keyPressEvent(event)
+
+    def choose(self, menu):
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        menu.setMinimumWidth(self.width())
+        self.setDown(True)
+        try:
+            action = menu.exec(self.mapToGlobal(QPoint(0, self.height() + 5)))
+            return action.data() if action else None
+        finally:
+            self.setDown(False)
+            menu.deleteLater()
 
 
 def row(spacing=10):
@@ -180,10 +230,14 @@ class Card(QFrame):
         top = row()
         chip = QLabel(key)
         chip.setObjectName("chip")
-        top.addWidget(chip)
+        chip.setAlignment(ALIGN.AlignCenter)
+        chip.setFixedSize(52, 36)
+        top.addWidget(chip, 0, ALIGN.AlignVCenter)
         top.addStretch()
-        self.hint = label("", 12, "#aebac4")
-        top.addWidget(self.hint)
+        self.changebtn = ChoiceButton("", lambda: self.edit.emit(self.index))
+        # The card already handles Enter and Space. Keep just one tab stop per slot.
+        self.changebtn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        top.addWidget(self.changebtn, 0, ALIGN.AlignVCenter)
         root.addLayout(top)
         self.image = label("＋", 33, "#57626b", False, ALIGN.AlignCenter)
         self.image.setFixedHeight(86)
@@ -216,7 +270,8 @@ class Card(QFrame):
             super().keyPressEvent(event)
 
     def paint_value(self, macro, hit=None, patch=None, dirty=False):
-        self.hint.setText(tr("更换配备") + "  ⌄")
+        self.changebtn.setText(tr("更换配备"))
+        self.changebtn.setAccessibleName(self.key + " " + tr("更换配备"))
         self.setProperty("edited", dirty)
         self.style().unpolish(self)
         self.style().polish(self)
@@ -420,12 +475,7 @@ class Window(QWidget):
         self.link = QLabel("正在读取手柄")
         self.link.setObjectName("tag")
         title.addWidget(self.link)
-        self.locale = QComboBox()
-        self.locale.setObjectName("locale")
-        self.locale.addItems(["简体中文", "English"])
-        self.locale.setFixedWidth(116)
-        self.locale.setCurrentIndex(1 if lang.English else 0)
-        self.locale.currentIndexChanged.connect(self.language)
+        self.locale = ChoiceButton("", self.choose_language)
         title.addWidget(self.locale)
         self.helpbtn = button(tr("使用说明"), self.help, "muted")
         title.addWidget(self.helpbtn)
@@ -468,7 +518,7 @@ class Window(QWidget):
         controls = row(9)
         self.readbtn = button("读取手柄", lambda: self.send("profile"))
         self.applybtn = button(tr("载入手柄"), self.apply_manual, "apply")
-        self.presetbtn = button(tr("我的方案") + "  ⌄", self.open_presets)
+        self.presetbtn = ChoiceButton(tr("我的方案"), self.open_presets)
         self.savebtn = button(tr("保存方案"), self.save_preset)
         self.learnbtn = button("校准图标", self.teach)
         self.restorebtn = button("恢复原配置", self.restore)
@@ -526,21 +576,29 @@ class Window(QWidget):
         self.refresh_labels()
         self.thread_.start()
 
-    def language(self, index):
+    def choose_language(self):
+        menu = QMenu(self.locale)
+        menu.setObjectName("languages")
+        for english, name in ((False, "简体中文"), (True, "English")):
+            action = menu.addAction(name)
+            action.setData(english)
+            action.setCheckable(True)
+            action.setChecked(english == lang.English)
+        selected = self.locale.choose(menu)
+        if selected is None or selected == lang.English:
+            return
         try:
-            lang.set_language(APPDIR, index == 1)
+            lang.set_language(APPDIR, selected)
         except OSError as exc:
             self.status("操作未完成", str(exc))
-            self.locale.blockSignals(True)
-            self.locale.setCurrentIndex(int(lang.English))
-            self.locale.blockSignals(False)
             return
         self.refresh_labels()
 
     def refresh_labels(self):
         self.setWindowTitle(tr(BRIEF))
         self.brand.setText(tr("配备助手"))
-        self.locale.setAccessibleName(tr("语言"))
+        self.locale.setText("English" if lang.English else "简体中文")
+        self.locale.setAccessibleName(tr("语言") + " · " + self.locale.text())
         self.ainfo.setText(tr("A   增援固定"))
         self.session_info.setText(tr("仅本次连接生效  ·  不写入闪存"))
         for b, s in [
@@ -554,7 +612,7 @@ class Window(QWidget):
             (self.quitact, "退出"),
         ]:
             b.setText(tr(s))
-        self.presetbtn.setText(tr("我的方案") + "  ⌄")
+        self.presetbtn.setText(tr("我的方案"))
         self.connection(self.connection_id)
         self.status(*self.msg)
         self.on_ready(self.lib, getattr(self, "count", 0))
@@ -701,7 +759,8 @@ class Window(QWidget):
     def open_presets(self):
         try:
             doc = self.presets.entries()
-            menu = QMenu(self)
+            menu = QMenu(self.presetbtn)
+            menu.setObjectName("presets")
             if not doc:
                 menu.addAction("Save a loadout first" if lang.English else "先保存一套配备").setEnabled(
                     False
@@ -716,9 +775,9 @@ class Window(QWidget):
                 rem = menu.addMenu(tr("删除方案"))
                 for name in doc:
                     rem.addAction(name.replace("&", "&&")).setData(("delete", name))
-            chosen = menu.exec(self.presetbtn.mapToGlobal(self.presetbtn.rect().bottomLeft()))
-            if chosen and chosen.data():
-                action, name = chosen.data()
+            chosen = self.presetbtn.choose(menu)
+            if chosen:
+                action, name = chosen
                 if action == "load":
                     if not complete(doc[name], self.lib):
                         raise ValueError("方案中的配备已不在当前宏库")
@@ -726,7 +785,6 @@ class Window(QWidget):
                 elif self.question("删除所选方案？"):
                     self.presets.remove(name)
                     self.status("方案已删除", name)
-            menu.deleteLater()
         except (OSError, ValueError) as e:
             self.status("操作未完成", str(e))
 
