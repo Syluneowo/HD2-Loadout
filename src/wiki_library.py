@@ -10,13 +10,13 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from project import AGENT
 from wiki_parser import parse_page
 
 ORIGIN = "https://helldivers.wiki.gg"
 SOURCE = ORIGIN + "/wiki/Stratagems"
 LICENSE = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 API = ORIGIN + "/api.php?action=parse&page=Stratagems&prop=text%7Crevid&format=json&formatversion=2"
-AGENT = "HD2-Loadout/0.5.0-beta.1 (+https://github.com/Syluneowo/HD2-Loadout/issues)"
 MAX_SIZE = 2 * 1024 * 1024
 ROW_KEYS = {"seq", "name", "source", "group", "event", "icon"}
 

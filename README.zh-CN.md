@@ -2,11 +2,25 @@
 
 [English](README.md) · **简体中文** · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
 
-《绝地潜兵 2》Windows x64 本地工具。可以手动选择四个战略配备，也可以自动识别中文武装配置页面里自己的四格。使用飞智八爪鱼 5 时选「手柄」，试用键盘和鼠标时选「键鼠」。
+作者 **[Syluneowo](https://github.com/Syluneowo)** · [GitHub 项目地址](https://github.com/Syluneowo/HD2-Loadout) · [下载 v0.5.0 Windows x64 版](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.0/HD2-Loadout-v0.5.0-windows-x64.zip)
+
+《绝地潜兵 2》Windows x64 本地工具。可以手动选择四个战略配备，也可以自动识别中文武装配置页面里自己的四格。使用飞智八爪鱼 5 时选「手柄」，使用键盘和鼠标时选「键鼠」（Beta）。
 
 手动选择无需截图。两种模式的自动识别都需要本地图标和玩家定位样本，适配当前校准的简体中文、16∶9 武装配置页面。切换助手语言不会改变识别目标。
 
-## 键鼠模式 · 0.5.0-beta.1 本地测试版
+## 使用 Windows 压缩包
+
+1. 把整个 ZIP 解压到有写入权限的文件夹，无需另装 Python。双击 `HD2-Loadout.cmd` 正常启动，或双击 `Loadout-Keyboard.cmd` 直接进入键鼠模式。
+2. 在右上角切换中英文。点击卡片图标选择配备。启用快捷键或载入手柄前，请按下方对应的设备说明完成设置。
+3. 若需要自动识别，先退出助手，把[参考图标 ZIP](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/archive/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58.zip) 拖到 `Setup-Images.cmd` 上。完成后，把自己的武装配置完整截图（PNG 或 JPG）拖到同一个脚本上，从左到右输入自己所在的列号 1～4。重启助手，在暂停状态把截图拖到窗口里预览识别结果。
+
+## 程序更新
+
+点击窗口底部的「检查更新」，进入「关于与更新」查看最新正式版或访问 GitHub 项目。助手在启动时和运行期间每 24 小时通过 GitHub Releases API 检查一次，取消窗口内的勾选即可关闭自动检查。截图、设置和设备数据留在本机。新版由你自行下载和安装。「配备库」单独检查 Wiki 更新。
+
+升级前先从托盘退出助手，备份旧目录，将新版 ZIP 解压到新目录。首次启动前，把旧版中已有的 `data/`、`src/assets/icons/`、`src/assets/header.png` 和 `src/assets/user.png` 复制到新版对应位置，保留新版 `icons.json`。如果使用桌面快捷方式，请用新版启动脚本重新创建。
+
+## 键鼠模式 · Beta
 
 点「键鼠」或在下方启动命令末尾加上 `--keyboard`，无需连接手柄或安装飞智空间站。**每次启动时快捷键都处于关闭状态**，使用 `--auto` 也一样。
 

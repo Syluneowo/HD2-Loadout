@@ -41,11 +41,13 @@ from PySide6.QtWidgets import (
 
 import km_settings
 import lang
+import project
 from engine import Engine
 from km_panel import Keyboard, load_mode, recommended, review, t
 from lang import text as tr
 from macrolib import ASSETS, BUTTONS, DATA, KEYS, selectable
 from presets import Loadout, Presets, complete, load_keys, place, save_json, save_keys, swap
+from release_ui import SoftwareUpdates
 from vision import Scan, features
 from wiki_ui import Updates
 
@@ -521,7 +523,6 @@ class Window(QWidget):
         self.km = Keyboard(self, APPDIR)
         if self.keyboard:
             self.km.load()
-        self.setWindowTitle(tr(BRIEF) + "  ·  0.5.0 Beta 1")
         self.setWindowIcon(QIcon(icon_pix(128)))
         self.setMinimumSize(912, 570)
         self.resize(990, 605)
@@ -651,6 +652,9 @@ class Window(QWidget):
         self.stats = label("飞智八爪鱼 5  /  第 2 档 HD2", 12, DIM)
         bottom.addWidget(self.stats)
         bottom.addStretch()
+        self.software = SoftwareUpdates(self, APPDIR)
+        bottom.addWidget(self.software.button)
+        bottom.addStretch()
         self.session_info = label(tr("仅本次连接生效  ·  不写入闪存"), 12, DIM)
         bottom.addWidget(self.session_info)
         main.addLayout(bottom)
@@ -763,11 +767,11 @@ class Window(QWidget):
         self.refresh_labels()
 
     def refresh_labels(self):
-        self.setWindowTitle(tr(BRIEF) + "  ·  0.5.0 Beta 1")
+        self.setWindowTitle(f"{tr(BRIEF)}  ·  {project.TAG}")
         self.brand.setText(tr("配备助手"))
         self.pad_mode.setText(t("手柄", "Apex 5"))
-        self.km_mode.setText(t("键鼠", "KB/M"))
-        self.km_mode.setToolTip(t("键盘与鼠标", "Keyboard and mouse"))
+        self.km_mode.setText(t("键鼠", "KB/M") + " β")
+        self.km_mode.setToolTip(t("键盘与鼠标 · 测试功能", "Keyboard and mouse · Beta"))
         self.pad_mode.setChecked(not self.keyboard)
         self.km_mode.setChecked(self.keyboard)
         self.checkbtn.setVisible(self.keyboard)
@@ -775,6 +779,7 @@ class Window(QWidget):
         self.stopkeys.setText(t("关闭快捷键", "Disable hotkeys"))
         self.stopkeys.setVisible(self.keyboard)
         self.updates.refresh()
+        self.software.refresh()
         self.locale.setText("English" if lang.English else "简体中文")
         self.locale.setAccessibleName(tr("语言") + " · " + self.locale.text())
         self.ainfo.setText(tr("A   增援固定"))
@@ -1496,6 +1501,7 @@ def main():
     watch.start(600)
     win.show()
     win.updates.start()
+    win.software.start()
     app.exec()
     win.km.stop()
     if win.thread_.isRunning():

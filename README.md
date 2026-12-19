@@ -2,11 +2,25 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-HD2-Loadout is a Windows x64 companion for **Helldivers 2**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. Choose **Apex 5** for a Flydigi controller or **KB/M** for the local keyboard and mouse preview.
+By **[Syluneowo](https://github.com/Syluneowo)** · [GitHub project](https://github.com/Syluneowo/HD2-Loadout) · [Download v0.5.0 for Windows x64](https://github.com/Syluneowo/HD2-Loadout/releases/download/v0.5.0/HD2-Loadout-v0.5.0-windows-x64.zip)
+
+HD2-Loadout is a Windows x64 companion for **Helldivers 2**. Pick four stratagems by hand or let the app recognize your row on the Chinese loadout screen. Choose **Apex 5** for a Flydigi controller or **KB/M** for keyboard and mouse support (Beta).
 
 Manual selection works without screenshots. Automatic recognition in either mode requires local templates, the Simplified Chinese loadout page and the calibrated 16∶9 HUD layout. Changing the app language does not change the game language it recognizes.
 
-## Keyboard and mouse · 0.5.0-beta.1 local preview
+## Start with the Windows ZIP
+
+1. Extract the entire ZIP to a writable folder. The package includes Python. Open `HD2-Loadout.cmd` for the normal launcher or `Loadout-Keyboard.cmd` to start directly in KB/M mode.
+2. Choose **English** or **简体中文** in the upper right. Click a card icon to pick a stratagem. Follow the instructions for your device below before enabling hotkeys or applying changes.
+3. For automatic recognition, close the app and drag the [reference icon ZIP](https://github.com/nvigneux/Helldivers-2-Stratagems-icons-svg/archive/2fe1d2ceb5397a3b14849afe43a14feb2f21ac58.zip) onto `Setup-Images.cmd`. After it finishes, drag your own full loadout screenshot (PNG or JPG) onto the same script. Enter your column from 1 to 4, counting from the left. Restart the app and drop the screenshot on the paused window to preview the match.
+
+## App updates
+
+Click **Check for updates** in the footer to open **About & updates**, check the latest stable release and visit the GitHub project. The app also checks GitHub Releases on launch and every 24 hours while running. Clear the checkbox in this dialog to disable automatic checks. Your screenshots, settings and device data stay on your PC. You choose when to download and install updates. **Library** handles Wiki updates separately.
+
+To upgrade, exit the app from the tray, back up the old folder and extract the new ZIP to a fresh folder. Before launching, copy your own `data/`, `src/assets/icons/`, `src/assets/header.png` and `src/assets/user.png` if present. Keep the new `icons.json`. Recreate any desktop shortcuts using the new launchers.
+
+## Keyboard and mouse · Beta
 
 Select **KB/M** or append `--keyboard` to the launch command below. This mode works without a controller or Space Station. **Hotkeys start off every time**, even with `--auto`.
 
