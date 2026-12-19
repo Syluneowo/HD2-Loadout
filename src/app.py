@@ -39,11 +39,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import km_settings
 import lang
 from engine import Engine
+from km_panel import Keyboard, load_mode, recommended, review, t
 from lang import text as tr
 from macrolib import ASSETS, BUTTONS, DATA, KEYS, selectable
-from presets import Loadout, Presets, complete, load_keys, place, save_keys, swap
+from presets import Loadout, Presets, complete, load_keys, place, save_json, save_keys, swap
 from vision import Scan, features
 from wiki_ui import Updates
 
@@ -92,6 +94,10 @@ QPushButton#choice:pressed { background:#34342b; border-color:#cba936; }
 QPushButton#choice[keycap="true"] { background:#2c3339; font:bold 16px "Segoe UI"; padding:4px 30px 4px 14px; }
 QPushButton#choice[keycap="true"]:hover { background:#374149; border-color:#84909b; }
 QPushButton#choice[keycap="true"]:pressed { background:#34342b; border-color:#ffda47; }
+QPushButton#mode {border-radius:0; font-size:13px; padding:8px 13px;}
+QPushButton#mode[side="left"] {border-top-left-radius:7px; border-bottom-left-radius:7px;}
+QPushButton#mode[side="right"] {border-top-right-radius:7px; border-bottom-right-radius:7px;}
+QPushButton#mode:checked {color:#ffda47; background:#332e1d; border-color:#a38a3f; font-weight:bold;}
 QPushButton#start { background:#ffda47; color:#151819; border:none; font-weight:bold; font-size:16px; padding:13px 22px; }
 QPushButton#start:hover {background:#ffe57c;}
 QPushButton#start:disabled {background:#967f36; color:#433a21;}
@@ -390,7 +396,7 @@ class Picker(QDialog):
         super().__init__(parent)
         self.lib = lib
         self.selection = seqs
-        self.keys = parent.keys
+        self.keys = parent.key_names()
         self.index = index
         self.chosen = None
         self.category = ""
@@ -400,7 +406,7 @@ class Picker(QDialog):
         layout.setContentsMargins(18, 18, 18, 15)
         layout.setSpacing(11)
         head = row()
-        chip = QLabel(BUTTONS[self.keys[index]])
+        chip = QLabel(self.keys[index])
         chip.setObjectName("chip")
         head.addWidget(chip)
         head.addWidget(label(tr("选择配备"), 19, WHITE, True))
@@ -462,7 +468,7 @@ class Picker(QDialog):
         seq = item.data(Qt.ItemDataRole.UserRole)
         msg = lang.title(self.lib[seq]) + "     " + self.lib[seq].arrows
         if seq in self.selection and self.selection.index(seq) != self.index:
-            key = BUTTONS[self.keys[self.selection.index(seq)]]
+            key = self.keys[self.selection.index(seq)]
             msg += "    Swap with " + key if lang.English else "    与 " + key + " 交换"
         self.footer.setText(msg)
 
@@ -508,10 +514,14 @@ class Window(QWidget):
     command = Signal(str, object)
     ending = Signal()
 
-    def __init__(self, auto=False, initial=None):
+    def __init__(self, auto=False, initial=None, keyboard=None):
         super().__init__()
         lang.load(APPDIR)
-        self.setWindowTitle(tr(BRIEF))
+        self.keyboard = load_mode(APPDIR) if keyboard is None else keyboard
+        self.km = Keyboard(self, APPDIR)
+        if self.keyboard:
+            self.km.load()
+        self.setWindowTitle(tr(BRIEF) + "  ·  0.5.0 Beta 1")
         self.setWindowIcon(QIcon(icon_pix(128)))
         self.setMinimumSize(912, 570)
         self.resize(990, 605)
@@ -546,7 +556,7 @@ class Window(QWidget):
         main = QVBoxLayout(self)
         main.setContentsMargins(26, 22, 26, 19)
         main.setSpacing(14)
-        title = row(12)
+        title = row(10)
         logo = QLabel()
         logo.setPixmap(icon_pix(40))
         title.addWidget(logo)
@@ -554,6 +564,14 @@ class Window(QWidget):
         title.addWidget(self.brand)
         title.addWidget(label("HD2", 14, GOLD, True))
         title.addStretch()
+        modes = row(0)
+        self.pad_mode = button("", lambda: self.change_mode(False), "mode")
+        self.km_mode = button("", lambda: self.change_mode(True), "mode")
+        for b, side in ((self.pad_mode, "left"), (self.km_mode, "right")):
+            b.setProperty("side", side)
+            b.setCheckable(True)
+            modes.addWidget(b)
+        title.addLayout(modes)
         self.link = QLabel("正在读取手柄")
         self.link.setObjectName("tag")
         title.addWidget(self.link)
@@ -590,7 +608,8 @@ class Window(QWidget):
         section.addStretch()
         self.ainfo = label(tr("A   增援固定"), 13, "#c5cfd7", True)
         section.addWidget(self.ainfo)
-        section.addWidget(label(" /   20 ms", 13, DIM))
+        self.timing = label(" /   20 ms", 13, DIM)
+        section.addWidget(self.timing)
         main.addLayout(section)
         cards = row(12)
         for i, key in enumerate(self.keys):
@@ -612,13 +631,15 @@ class Window(QWidget):
         self.ghost.setAlignment(ALIGN.AlignCenter)
         self.ghost.hide()
         controls = row(9)
-        self.readbtn = button("读取手柄", lambda: self.send("profile"))
+        self.readbtn = button("读取手柄", self.read_or_configure)
+        self.checkbtn = button("", lambda: review(self, self.km.config))
         self.applybtn = button(tr("载入手柄"), self.apply_manual, "apply")
         self.presetbtn = ChoiceButton(tr("我的方案"), self.open_presets)
         self.savebtn = button(tr("保存方案"), self.save_preset)
         self.learnbtn = button("校准图标", self.teach)
         self.restorebtn = button("恢复原配置", self.restore)
         controls.addWidget(self.readbtn)
+        controls.addWidget(self.checkbtn)
         controls.addWidget(self.presetbtn)
         controls.addWidget(self.savebtn)
         controls.addWidget(self.learnbtn)
@@ -637,6 +658,7 @@ class Window(QWidget):
         menu = QMenu(self)
         self.openact = menu.addAction(tr("打开配备助手"), self.bring)
         self.trayact = menu.addAction("开始自动切换", self.toggle)
+        self.stopkeys = menu.addAction("", self.km.disable)
         self.quitact = menu.addAction(tr("退出"), self.finish)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(
@@ -655,7 +677,7 @@ class Window(QWidget):
             self.tray.show()
         QShortcut(QKeySequence.StandardKey.Paste, self, activated=self.paste)
         self.thread_ = QThread(self)
-        self.worker = Engine(APPDIR)
+        self.worker = Engine(APPDIR, keyboard=self.keyboard)
         self.worker.moveToThread(self.thread_)
         self.command.connect(self.worker.run)
         self.ending.connect(self.worker.close)
@@ -671,6 +693,56 @@ class Window(QWidget):
         self.worker.notice.connect(self.notify)
         self.refresh_labels()
         self.thread_.start()
+
+    def key_names(self):
+        return self.km.names() if self.keyboard else tuple(BUTTONS[k] for k in self.keys)
+
+    def change_mode(self, keyboard):
+        self.pad_mode.setChecked(not self.keyboard)
+        self.km_mode.setChecked(self.keyboard)
+        if self.keyboard == keyboard or self.pending or self.transferring or self.quitting:
+            return
+        self.worker.can_apply = False
+        self.km.stop()
+        if keyboard and (
+            self.source_id in ("出战画面", "截图预览") or (self.last_scan and not self.last_scan.valid)
+        ):
+            self.selection = self.binding
+        self.keyboard = keyboard
+        self.last_scan = self.preview_result = None
+        self.enabled = False
+        self.device = {}
+        self.read_layout = False
+        self.after_pause = None
+        if keyboard:
+            self.km.load()
+            if complete(self.km.seqs, self.lib):
+                self.selection = self.km.seqs
+            elif not complete(self.selection, self.lib):
+                self.selection = ("",) * 4
+            self.source_id = "键鼠配备"
+            self.msg = ("键鼠模式已就绪", "选择四件配备或开始自动识别，启用快捷键前请核对游戏键位。")
+        else:
+            self.selection = ("",) * 4
+            self.connection_id = "正在读取手柄"
+            self.source_id = "战略配备"
+            self.msg = ("准备读取 HD2", "正在检查宏库和当前档位。")
+        try:
+            save_json(APPDIR / "device_mode.json", {"mode": "keyboard" if keyboard else "controller"})
+        except OSError as exc:
+            self.msg = ("操作未完成", str(exc))
+        self.send("mode", keyboard)
+        self.refresh_labels()
+
+    def read_or_configure(self):
+        if self.keyboard:
+            self.configure_keyboard()
+        else:
+            self.send("profile")
+
+    def configure_keyboard(self):
+        if self.keyboard and not self.defer_edit(self.configure_keyboard):
+            self.km.settings()
 
     def choose_language(self):
         menu = QMenu(self.locale)
@@ -691,8 +763,17 @@ class Window(QWidget):
         self.refresh_labels()
 
     def refresh_labels(self):
-        self.setWindowTitle(tr(BRIEF))
+        self.setWindowTitle(tr(BRIEF) + "  ·  0.5.0 Beta 1")
         self.brand.setText(tr("配备助手"))
+        self.pad_mode.setText(t("手柄", "Apex 5"))
+        self.km_mode.setText(t("键鼠", "KB/M"))
+        self.km_mode.setToolTip(t("键盘与鼠标", "Keyboard and mouse"))
+        self.pad_mode.setChecked(not self.keyboard)
+        self.km_mode.setChecked(self.keyboard)
+        self.checkbtn.setVisible(self.keyboard)
+        self.checkbtn.setText(t("检查键位", "Check keys"))
+        self.stopkeys.setText(t("关闭快捷键", "Disable hotkeys"))
+        self.stopkeys.setVisible(self.keyboard)
         self.updates.refresh()
         self.locale.setText("English" if lang.English else "简体中文")
         self.locale.setAccessibleName(tr("语言") + " · " + self.locale.text())
@@ -710,6 +791,15 @@ class Window(QWidget):
         ]:
             b.setText(tr(s))
         self.presetbtn.setText(tr("我的方案"))
+        self.timing.setText(" /   20 ms")
+        if self.keyboard:
+            self.readbtn.setText(t("键鼠设置", "Key settings"))
+            self.restorebtn.setText(t("恢复默认", "Defaults"))
+            self.ainfo.setText(t("增援  ", "Reinforce  ") + km_settings.title(self.km.config.reinforce))
+            self.timing.setText(f" /   {self.km.config.press_ms} + {self.km.config.gap_ms} ms")
+            self.session_info.setText(
+                t("仅游戏前台  ·  ", "In game only  ·  ") + self.km.config.pause + t(" 暂停", " to pause")
+            )
         self.connection(self.connection_id)
         self.status(*self.msg)
         self.on_ready(self.lib, getattr(self, "count", 0))
@@ -718,6 +808,21 @@ class Window(QWidget):
 
     def connection(self, msg):
         self.connection_id = msg
+        if self.keyboard:
+            msg = (
+                t("快捷键已启用", "Hotkeys on")
+                if self.km.armed and not self.km.waiting
+                else t("等待四格", "Waiting")
+                if self.km.armed
+                else t("快捷键已关闭", "Hotkeys off")
+            )
+            self.link.setText("●  " + msg)
+            self.link.setStyleSheet(
+                "QLabel {color:"
+                + ("#8ed8b3" if self.km.armed and not self.km.waiting else "#c8cfd4")
+                + ";}"
+            )
+            return
         self.link.setText("●  " + tr(msg))
         self.link.setStyleSheet("color:" + ("#8ed8b3" if "已连接" in msg else "#efc96b") + ";")
 
@@ -731,13 +836,31 @@ class Window(QWidget):
         if self.tray.isVisible():
             if isinstance(message, tuple):
                 message = "  ·  ".join(
-                    BUTTONS[k] + " " + lang.title(self.lib[s]) for k, s in zip(self.keys, message)
+                    key + " " + lang.title(self.lib[s]) for key, s in zip(self.key_names(), message)
                 )
             self.tray.showMessage(tr(BRIEF), tr(message), QSystemTrayIcon.MessageIcon.Information, 2400)
 
     def on_ready(self, library, count):
         self.lib = library
         self.count = count
+        if self.keyboard:
+            if library and (not self.initialized or self.request == "mode"):
+                self.source_id = "键鼠配备"
+                if complete(self.km.seqs, library):
+                    self.selection = self.km.seqs
+                elif not complete(self.selection, library):
+                    self.selection = ("",) * 4
+                self.draw_cards()
+            hold = km_settings.title(self.km.config.hold)
+            self.stats.setText(
+                t(
+                    f"按住 {hold} + 槽位键   /   {count} 个图标",
+                    f"Hold {hold} + slot key   /   {count} icons",
+                )
+            )
+            if self.request == "refresh":
+                self.draw_cards()
+            return
         if self.request == "refresh":
             self.draw_cards()
         self.stats.setText(
@@ -748,6 +871,8 @@ class Window(QWidget):
 
     @property
     def binding(self):
+        if self.keyboard:
+            return self.km.seqs
         return tuple(self.device.get(k, "") for k in self.keys)
 
     def device_order(self, preferred):
@@ -759,6 +884,12 @@ class Window(QWidget):
         return tuple(k if k in self.device else next(extras, k) for k in preferred)
 
     def display(self, result, source):
+        if self.keyboard and source in ("手柄当前配置", "手柄已回读", "出战画面"):
+            return
+        if source == "已匹配四格配备" and (
+            not self.keyboard or not self.enabled or self.pending or self.quitting or not result.valid
+        ):
+            return
         self.source_id = source
         self.last_scan = result if isinstance(result, Scan) else None
         self.preview_result = self.last_scan if source == "截图预览" else None
@@ -766,6 +897,8 @@ class Window(QWidget):
             self.selection = result.seqs if result.hits else ("",) * 4
             if source == "手柄已回读":
                 self.device = dict(zip(self.keys, self.selection))
+            elif source == "已匹配四格配备":
+                self.km.activate(self.selection)
         elif source == "手柄当前配置":
             self.device = dict(result)
             order = self.device_order(tuple(KEYS) if self.request == "restore" else self.keys)
@@ -787,8 +920,10 @@ class Window(QWidget):
             if scan and scan.column
             else ""
         )
+        keys = self.key_names()
         for i, card in enumerate(self.cards):
-            card.key = BUTTONS[self.keys[i]]
+            card.key = keys[i]
+            card.keybtn.setFixedWidth(132 if self.keyboard else 78)
             if scan and scan.hits:
                 hit = scan.hits[i]
                 card.paint_value(self.lib.get(hit.seq), hit, scan.patches[i])
@@ -796,6 +931,14 @@ class Window(QWidget):
                 card.paint_value(
                     self.lib.get(self.selection[i]), dirty=self.selection[i] != self.binding[i]
                 )
+                if self.keyboard:
+                    card.note.setText(
+                        t("已启用", "Enabled")
+                        if self.km.armed and not self.km.waiting
+                        else t("待启用", "Inactive")
+                        if self.selection[i] in self.lib
+                        else t("点击图标选择", "Click to choose")
+                    )
         self.sync_buttons()
 
     def set_busy(self, busy):
@@ -807,6 +950,9 @@ class Window(QWidget):
     def sync_buttons(self):
         idle = not self.pending and not self.transferring and not self.quitting
         manual = idle and not self.enabled
+        self.pad_mode.setEnabled(idle)
+        self.km_mode.setEnabled(idle)
+        self.checkbtn.setEnabled(idle)
         self.trayact.setEnabled(idle)
         self.start.setEnabled(idle)
         for b in (self.readbtn, self.restorebtn, self.presetbtn):
@@ -822,6 +968,14 @@ class Window(QWidget):
             and (not self.last_scan or self.last_scan.valid)
         )
         self.applybtn.setEnabled(ok)
+        if self.keyboard:
+            self.connection(self.connection_id)
+            self.stopkeys.setEnabled(self.km.armed)
+            self.readbtn.setEnabled(idle)
+            self.applybtn.setText(
+                t("关闭快捷键", "Disable hotkeys") if self.km.armed else t("启用快捷键", "Enable hotkeys")
+            )
+            self.applybtn.setEnabled(self.km.armed or (idle and (ok or self.enabled)))
         self.savebtn.setEnabled(ok)
         self.learnbtn.setVisible(bool(self.preview_result and self.preview_result.patches))
         self.learnbtn.setEnabled(manual)
@@ -849,6 +1003,9 @@ class Window(QWidget):
 
     def select_button(self, index):
         if self.defer_edit(lambda: self.select_button(index)):
+            return
+        if self.keyboard:
+            self.km.settings(index)
             return
         button = self.cards[index].keybtn
         menu = QMenu(button)
@@ -883,7 +1040,7 @@ class Window(QWidget):
                     )
                 )
             else:
-                self.ghost.setText(BUTTONS[self.keys[source]])
+                self.ghost.setText(self.key_names()[source])
             self.ghost.raise_()
             self.ghost.show()
         self.ghost.move(self.mapFromGlobal(pos) - QPoint(36, 36))
@@ -926,10 +1083,18 @@ class Window(QWidget):
         picker.deleteLater()
 
     def stage(self, seqs):
+        if self.keyboard:
+            self.km.stop()
+            self.display(tuple(seqs), "键鼠配备")
+            self.status("已选择手动配备", "启用前会检查游戏按键是否冲突。")
+            return
         self.display(tuple(seqs), "手动配备")
         self.status("已选择手动配备", "点击「载入手柄」生效。自动切换已暂停。")
 
     def apply_manual(self):
+        if self.keyboard:
+            self.km.toggle()
+            return
         if (
             not self.enabled
             and not self.transferring
@@ -959,7 +1124,10 @@ class Window(QWidget):
         try:
             if name in self.presets.entries() and not self.question("覆盖同名方案？"):
                 return
-            self.presets.save(name, self.selection, self.lib, self.keys)
+            keys = self.keys
+            if self.keyboard and (old := self.presets.plans().get(name.strip())):
+                keys = old.keys
+            self.presets.save(name, self.selection, self.lib, keys)
             self.status("方案已保存", name)
         except (OSError, ValueError) as e:
             self.status("操作未完成", str(e))
@@ -978,8 +1146,10 @@ class Window(QWidget):
                 action.setData(("load", name))
                 action.setToolTip(
                     "  /  ".join(
-                        BUTTONS[k] + " " + lang.title(self.lib[s])
-                        for k, s in zip(value.keys, value.seqs)
+                        (self.key_names()[i] if self.keyboard else BUTTONS[k])
+                        + " "
+                        + lang.title(self.lib[s])
+                        for i, (k, s) in enumerate(zip(value.keys, value.seqs))
                         if s in self.lib
                     )
                 )
@@ -995,7 +1165,10 @@ class Window(QWidget):
                 if action == "load":
                     if not complete(doc[name].seqs, self.lib):
                         raise ValueError("方案中的配备已不在当前宏库")
-                    self.stage_keys(*doc[name])
+                    if self.keyboard:
+                        self.stage(doc[name].seqs)
+                    else:
+                        self.stage_keys(*doc[name])
                 elif self.question("删除所选方案？"):
                     self.presets.remove(name)
                     self.status("方案已删除", name)
@@ -1006,6 +1179,12 @@ class Window(QWidget):
         self.enabled = on
         self.start.setObjectName("pause" if on else "start")
         self.start.setText(tr("暂停自动切换" if on else "开始自动切换"))
+        if self.keyboard:
+            self.start.setText(
+                t("暂停自动识别", "Pause detection") if on else t("开始自动识别", "Start detection")
+            )
+            if not on and self.km.waiting:
+                self.km.stop()
         self.trayact.setText(self.start.text())
         self.start.style().unpolish(self.start)
         self.start.style().polish(self.start)
@@ -1029,7 +1208,7 @@ class Window(QWidget):
             QTimer.singleShot(0, callback)
         if not self.initialized:
             self.initialized = True
-            if self.key_error:
+            if self.key_error and not self.keyboard:
                 self.status("按键设置无效", "请重新选择按键或读取手柄。自动切换已暂停。")
             elif self.initial:
                 self.send("preview", self.initial)
@@ -1040,7 +1219,11 @@ class Window(QWidget):
     def send(self, op, data=None):
         if self.pending or self.quitting:
             return
-        if op in ("start", "apply") and self.key_error:
+        if self.keyboard and op in ("apply", "restore", "profile"):
+            return
+        if self.keyboard and op in ("preview", "array"):
+            self.km.disable()
+        if op in ("start", "apply") and self.key_error and not self.keyboard:
             self.status("按键设置无效", "请重新选择按键或读取手柄。自动切换已暂停。")
             return
         if op == "start":
@@ -1055,11 +1238,18 @@ class Window(QWidget):
     def toggle(self):
         if not self.enabled:
             self.preview_result = None
-            if self.source_id in ("截图预览", "手动配备"):
+            if self.keyboard and self.source_id == "截图预览":
+                self.display(self.km.seqs, "键鼠配备")
+            elif not self.keyboard and self.source_id in ("截图预览", "手动配备"):
                 self.display(self.device, "手柄当前配置")
         self.send("pause" if self.enabled else "start")
 
     def restore(self):
+        if self.keyboard:
+            if self.question("恢复键鼠默认设置？现有手柄配置和方案不变。"):
+                self.km.stop()
+                self.km.save_config(recommended())
+            return
         self.send("restore")
 
     def paste(self):
@@ -1096,8 +1286,7 @@ class Window(QWidget):
         layout.addWidget(label(tr("只为识别有误的图标指定正确宏"), 17, WHITE, True))
         layout.addWidget(label(tr("只保存选中格的小图。新样本会在下次识别时生效。"), 13, DIM))
         choices = []
-        for key, patch in zip(self.keys, res.patches):
-            k = BUTTONS[key]
+        for k, patch in zip(self.key_names(), res.patches):
             line = row(14)
             line.addWidget(label(k, 16, GOLD, True))
             img = QLabel()
@@ -1145,6 +1334,22 @@ class Window(QWidget):
         os.startfile(f)
 
     def help(self):
+        if self.keyboard:
+            QMessageBox.information(
+                self,
+                tr("使用说明"),
+                t(
+                    "1. 先在「键鼠设置」选择预设，核对游戏中的呼叫键、按住方式和四个方向。建议将方向与移动键分开。\n\n"
+                    "2. 点图标选配备，或开始自动识别。点键名可重新录入。方案共用四格顺序，键鼠设置单独保存。\n\n"
+                    "3. 点「启用快捷键」并检查冲突。仅在游戏前台按住呼叫键再按槽位键，助手输入一次方向。投掷由你操作。\n\n"
+                    "4. 松开呼叫键或切窗中止当前输入。紧急暂停键关闭快捷键。游戏聊天和菜单仍属于前台，请先暂停。",
+                    "1. Open Key settings. Match your in-game menu key, Hold behavior and directions. Separate movement and directions if possible.\n\n"
+                    "2. Pick four items or start detection. Click a key to rebind it. Presets share slot order and keyboard bindings are saved separately.\n\n"
+                    "3. Enable hotkeys and review conflicts. In the foreground game, hold the menu key and tap a slot to enter directions once. You throw the beacon.\n\n"
+                    "4. Release the menu key or switch away to cancel. Use the emergency key to disable hotkeys before chat or menus.",
+                ),
+            )
+            return
         message = (
             "1. Connect one Apex 5 and select slot 2 (HD2). Space Station can stay closed.\n\n"
             "2. Click a button label to choose M1–M6, X or Y. Selecting an assigned button swaps the two labels. Click an icon to choose a stratagem. Drag it onto a slot to swap just the two stratagems. Esc cancels a drag.\n\n"
@@ -1188,6 +1393,7 @@ class Window(QWidget):
         if self.quitting:
             return
         self.quitting = True
+        self.km.stop()
         self.worker.can_apply = False
         self.worker.stopping = True
         self.setEnabled(False)
@@ -1227,7 +1433,7 @@ def diagnostic(file):
             lines.extend([win.head.text(), win.sub.text()])
             lines.extend(
                 key + "  " + card.name.text() + "  " + card.note.text()
-                for key, card in zip((BUTTONS[k] for k in win.keys), win.cards)
+                for key, card in zip(win.key_names(), win.cards)
             )
             win.grab().save(str(APPDIR / "识别预览.png"))
         log.write_text("\n".join(lines) + "\n", "utf-8-sig")
@@ -1273,7 +1479,8 @@ def main():
             RotatingFileHandler(APPDIR / "loadout.log", maxBytes=64000, backupCount=1, encoding="utf-8")
         ],
     )
-    win = Window("--auto" in sys.argv, file)
+    forced = True if "--keyboard" in sys.argv else False if "--controller" in sys.argv else None
+    win = Window("--auto" in sys.argv, file, keyboard=forced)
 
     def raise_existing():
         request = APPDIR / "activate"
@@ -1290,6 +1497,7 @@ def main():
     win.show()
     win.updates.start()
     app.exec()
+    win.km.stop()
     if win.thread_.isRunning():
         win.worker.can_apply = False
         win.worker.stopping = True

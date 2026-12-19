@@ -20,9 +20,11 @@ class Engine(QObject):
     ready = Signal(object, int)
     busy = Signal(bool)
 
-    def __init__(self, folder):
+    def __init__(self, folder, keyboard=False):
         super().__init__()
         self.folder = folder
+        self.keyboard = keyboard
+        self.session = None
         self.stable = Stability()
         self.enabled = False
         self.lib = {}
@@ -47,17 +49,24 @@ class Engine(QObject):
         self.clock.setInterval(440)
         self.clock.timeout.connect(self.tick)
         try:
-            self.session = Session(self.folder / "backups")
-            self.reload()
-            self.profile()
+            self.open_mode()
         except Exception as e:
             self.say("暂时无法读取配置", str(e))
         self.done.emit()
 
+    def open_mode(self):
+        self.reload()
+        if self.keyboard:
+            self.say("键鼠模式已就绪", "选择四件配备或开始自动识别，启用快捷键前请核对游戏键位。")
+        else:
+            if self.session is None:
+                self.session = Session(self.folder / "backups")
+            self.profile()
+
     def reload(self):
         # Publish the two together so a failed refresh keeps the old matcher
         # and the exact set of selectable codes it was built with.
-        lib = library(local=self.folder)
+        lib = library(base=None, local=self.folder) if self.keyboard else library(local=self.folder)
         detector = Recognizer(lib, self.folder / "learned")
         self.lib, self.detector = lib, detector
         self.ready.emit(lib, detector.count)
@@ -126,8 +135,15 @@ class Engine(QObject):
                 self.reload()
                 return
             self.off()
+            if action == "mode":
+                self.keyboard = bool(arg)
+                self.open_mode()
+                return
+            if self.keyboard and action in ("profile", "apply", "restore"):
+                return
             if action == "start":
-                self.auto_keys = checked_keys(arg if arg is not None else tuple(KEYS))
+                if not self.keyboard:
+                    self.auto_keys = checked_keys(arg if arg is not None else tuple(KEYS))
                 self.reload()
                 if self.detector.head is None or self.detector.name is None or not self.detector.count:
                     raise ValueError("请先按 README 准备定位样本和图标。手动载入仍可使用。")
@@ -139,6 +155,9 @@ class Engine(QObject):
                 self.say("正在等待出战画面", "只识别前台游戏中你的配备栏。")
                 self.clock.start()
             elif action == "pause":
+                if self.keyboard:
+                    self.say("已暂停自动识别", "保留上一次确认的四格，快捷键可单独开关。")
+                    return
                 if self.verified:
                     self.display.emit(self.verified, "手柄当前配置")
                 self.say("已暂停自动切换", "保留手柄上当前的配备，可随时恢复。")
@@ -178,6 +197,18 @@ class Engine(QObject):
         finally:
             self.done.emit()
 
+    def confirmed(self, result):
+        # Final frame check runs before either backend changes the active loadout.
+        last = self.reader.frame(self.detector)
+        if (
+            not self.can_apply
+            or not last.valid
+            or (last.column, last.seqs) != (result.column, result.seqs)
+        ):
+            self.stable.clear()
+            return False
+        return True
+
     @Slot()
     def tick(self):
         try:
@@ -185,16 +216,32 @@ class Engine(QObject):
                 return
             result = self.reader.frame(self.detector)
             steady = self.stable.feed(result)
-            if result.hits and not steady:
+            if result.hits and not steady and not self.keyboard:
                 self.display.emit(result, "出战画面")
             if not result.valid:
                 self.last_seen = None
-                self.say(result.reason, "自动切换运行中，未写入新的配备。")
+                self.say(
+                    result.reason,
+                    "自动识别中，保留上一次确认的四格。"
+                    if self.keyboard
+                    else "自动切换运行中，未写入新的配备。",
+                )
                 return
             if not steady:
                 self.say("正在核对图标", f"第 {result.column} 列  ·  连续识别 {self.stable.n} / 3")
                 return
             now = time.monotonic()
+            if self.keyboard:
+                if self.last_seen == result.seqs:
+                    self.say("已匹配四格配备", "识别只更新四格，快捷键状态请看右上角。")
+                    return
+                if not game() or not self.confirmed(result):
+                    return
+                self.choices(result.seqs)
+                self.last_seen = result.seqs
+                self.display.emit(result, "已匹配四格配备")
+                self.say("已匹配四格配备", "识别只更新四格，快捷键状态请看右上角。")
+                return
             if self.last_seen == result.seqs and now - self.last_time < 15:
                 self.say("当前配备已同步", "相同配备不会重复写入。")
                 return
@@ -206,14 +253,7 @@ class Engine(QObject):
                 if not self.can_apply or not game():
                     self.stable.clear()
                     return
-                # A fourth check right before committing handles selection animations.
-                last = self.reader.frame(self.detector)
-                if (
-                    not self.can_apply
-                    or not last.valid
-                    or (last.column, last.seqs) != (result.column, result.seqs)
-                ):
-                    self.stable.clear()
+                if not self.confirmed(result):
                     return
                 token, changed = self.commit(
                     pad, result.seqs, self.last_seen != result.seqs, self.auto_keys

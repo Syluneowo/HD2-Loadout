@@ -166,7 +166,7 @@ def _private_names(base, local, allowed):
         if REINFORCE not in result or len(result) < 5:
             raise ValueError("宏清单不完整，请重新导入方向宏")
         return result
-    if (Path(base) / "macro" / "index.dat").is_file():
+    if base is not None and (Path(base) / "macro" / "index.dat").is_file():
         return {s: m.name for s, m in read_station(base).items() if s in allowed}
     return {}
 
@@ -176,7 +176,12 @@ def library(base=FLY, local=DATA):
 
     standard = catalog()
     additions = accepted(Path(local), standard)
-    private = _private_names(base, local, set(standard) | set(additions) | {REINFORCE})
+    try:
+        private = _private_names(base, local, set(standard) | set(additions) | {REINFORCE})
+    except (ValueError, OSError):
+        if base is not None:
+            raise
+        private = {}
     defense = set(
         "201030 201031 201200 2013 20123 201201 20112 20121 20110 20113 203111 21231 203113 223131 2300 2301 2331 2332".split()
     )

@@ -55,11 +55,12 @@ New-Item -ItemType Directory -Path $iconDir -Force | Out-Null
 $shortcutIcon = Join-Path $iconDir ('HD2-Loadout-' + $iconHash.Substring(0,8) + '.ico')
 Copy-Item -LiteralPath $sourceIcon -Destination $shortcutIcon -Force
 $shell = New-Object -ComObject WScript.Shell
-foreach ($kind in @('HD2-Loadout','HD2-Loadout Auto')) {
+foreach ($kind in @('HD2-Loadout','HD2-Loadout Auto','HD2-Loadout Keyboard')) {
     $shortcut = $shell.CreateShortcut((Join-Path $target "$kind.lnk"))
     $shortcut.TargetPath = $windowed
     $shortcut.Arguments = '"' + (Join-Path $src 'app.py') + '"'
     if ($kind -eq 'HD2-Loadout Auto') {$shortcut.Arguments += ' --auto'}
+    if ($kind -eq 'HD2-Loadout Keyboard') {$shortcut.Arguments += ' --keyboard'}
     $shortcut.WorkingDirectory = $target
     $shortcut.IconLocation = $shortcutIcon + ',0'
     $shortcut.Save()
